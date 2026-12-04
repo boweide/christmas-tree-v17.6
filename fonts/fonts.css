@@ -1,0 +1,6 @@
+/* 本地自托管字体：只取 latin 子集，断网/被墙也能保持标题字形 */
+@font-face{font-family:'Abril Fatface';font-style:normal;font-weight:400;font-display:swap;src:url('./AbrilFatface-400-normal.woff2') format('woff2');}
+@font-face{font-family:'Cinzel';font-style:normal;font-weight:700;font-display:swap;src:url('./Cinzel-700-normal.woff2') format('woff2');}
+@font-face{font-family:'Great Vibes';font-style:normal;font-weight:400;font-display:swap;src:url('./GreatVibes-400-normal.woff2') format('woff2');}
+@font-face{font-family:'Monoton';font-style:normal;font-weight:400;font-display:swap;src:url('./Monoton-400-normal.woff2') format('woff2');}
+@font-face{font-family:'Ma Shan Zheng';font-style:normal;font-weight:400;font-display:swap;src:url('./MaShanZheng-400-normal.woff2') format('woff2');}
