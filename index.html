@@ -511,12 +511,14 @@ window.addEventListener('keydown', (e) => {
             if (videoElement) { try { videoElement.srcObject = null; } catch (e) {} }
             if (CAM_STATE === 'live') setCamState('idle');
         }
-        function claimCamera() { if (camChannel) camChannel.postMessage({ type: 'take', id: CAM_TAB_ID }); }
+        function claimCamera() { if (camChannel) camChannel.postMessage({ type: 'claim', id: CAM_TAB_ID }); }
         if (camChannel) {
             camChannel.onmessage = (e) => {
                 const d = e.data;
-                if (!d || d.type !== 'take' || d.id === CAM_TAB_ID) return;
-                if (camStream) { stopCamera(); setCamState('busy', '另一个标签页正在用摄像头，本页已释放'); }
+                if (!d || d.id === CAM_TAB_ID) return;
+                if (d.type !== 'claim' && d.type !== 'take') return;
+                // 别的标签页要用摄像头：本页先松手，让出去，避免 NotReadableError
+                if (camStream) { stopCamera(); setCamState('busy', '另一个标签页在用摄像头，本页已让出；点『重试』可切回来'); }
             };
         }
         document.addEventListener('visibilitychange', () => {
@@ -567,6 +569,8 @@ window.addEventListener('keydown', (e) => {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setCamState('no-device'); return false; }
             camStarting = true;
             try {
+                // 先喊一声「我要用摄像头」，等别的标签页松手（250ms）再申请，避免撞车
+                if (camChannel) { camChannel.postMessage({ type: 'claim', id: CAM_TAB_ID }); await new Promise((r) => setTimeout(r, 250)); }
                 stopCamera();
                 setCamState('requesting');
                 const stream = await navigator.mediaDevices.getUserMedia({
