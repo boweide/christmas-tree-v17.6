@@ -1,11 +1,13 @@
 /* 手势判定：把 MediaPipe 的 21 个手部关键点，稳定地映射成「张开 / 握拳 / 捏合」三态。
  *
- * 原版用的是拇指-食指、腕-中指的绝对像素距离（0.05 / 0.2 / 0.4），
- * 这些阈值会随「手离摄像头多远、手掌多大、画面长宽比」整体漂移：
- *   - 离远一点，所有距离都变小 → 张开永远判不到；
- *   - 离近一点，所有距离都变大 → 一直误触发。
- * 这里全部改成「除以手掌长度（腕→中指根）」的比值，几何尺寸被约掉，
- * 再叠上 EMA 平滑 + 连续帧确认 + 动作冷却，才不会一抖就乱跳。
+ * 三态定义（v17.6.9 重写）：
+ *   握拳  FIST  —— 五指都收起来（四个指尖都贴近掌心），拇指也扣进去；
+ *                  即使拇指蹭到食指，也仍然算握拳，不再误判成捏合。
+ *   捏合  PINCH —— 拇指和食指（或中指）捏在一起，其余手指基本是伸开的（2~3 指捏）。
+ *   张开  OPEN  —— 至少三个手指伸开，且没有捏合。
+ *
+ * 所有距离都除以「手掌长度（腕→中指根）」，因此手大手小、离远离开都不影响；
+ * 再叠 EMA 平滑 + 连续帧确认 + 动作冷却，避免手一抖就乱跳。
  *
  * 纯函数 + 无依赖，方便 node 里直接单测。
  */
@@ -13,10 +15,13 @@
 const WRIST = 0;
 const THUMB_TIP = 4;
 const INDEX_TIP = 8;
+const INDEX_MCP = 5;
 const MIDDLE_MCP = 9;
 const MIDDLE_TIP = 12;
 const RING_TIP = 16;
 const PINKY_TIP = 20;
+
+const FINGERS = [INDEX_TIP, MIDDLE_TIP, RING_TIP, PINKY_TIP];
 
 /* 手掌在画面里太小时（离太远 / 分辨率太低），关键点抖动会盖过真实差异，直接不判定 */
 export const MIN_PALM = 0.045;
@@ -24,30 +29,30 @@ export const MIN_PALM = 0.045;
 export const PRESETS = {
   stable: {
     label: '稳定',
-    holdFrames: 7, releaseFrames: 7,
-    reachCooldownMs: 1500, modeCooldownMs: 450,
-    pinchEnter: 0.38, pinchExit: 0.62,
+    holdFrames: 5, releaseFrames: 5,
+    reachCooldownMs: 1500, modeCooldownMs: 600,
+    pinchEnter: 0.42, pinchExit: 0.68,
     openEnter: 1.68, openExit: 1.46,
-    fistEnter: 1.14, fistExit: 1.34,
-    smooth: 0.3,
+    fistEnter: 1.24, fistExit: 1.40,
+    smooth: 0.35,
   },
   normal: {
     label: '标准',
-    holdFrames: 5, releaseFrames: 4,
-    reachCooldownMs: 1100, modeCooldownMs: 300,
-    pinchEnter: 0.42, pinchExit: 0.66,
-    openEnter: 1.62, openExit: 1.42,
-    fistEnter: 1.19, fistExit: 1.38,
-    smooth: 0.42,
+    holdFrames: 3, releaseFrames: 3,
+    reachCooldownMs: 1100, modeCooldownMs: 180,
+    pinchEnter: 0.50, pinchExit: 0.78,
+    openEnter: 1.62, openExit: 1.44,
+    fistEnter: 1.30, fistExit: 1.46,
+    smooth: 0.55,
   },
   loose: {
     label: '灵敏',
-    holdFrames: 3, releaseFrames: 3,
-    reachCooldownMs: 700, modeCooldownMs: 200,
-    pinchEnter: 0.5, pinchExit: 0.72,
-    openEnter: 1.5, openExit: 1.32,
-    fistEnter: 1.27, fistExit: 1.45,
-    smooth: 0.55,
+    holdFrames: 2, releaseFrames: 2,
+    reachCooldownMs: 800, modeCooldownMs: 120,
+    pinchEnter: 0.58, pinchExit: 0.85,
+    openEnter: 1.55, openExit: 1.40,
+    fistEnter: 1.36, fistExit: 1.52,
+    smooth: 0.65,
   },
 };
 
@@ -61,14 +66,20 @@ export function measure(lm, aspect = 4 / 3) {
   const d = (a, b) => Math.hypot(dx(a, b), dy(a, b));
   const palm = d(WRIST, MIDDLE_MCP);
   if (!(palm > 1e-6)) return null;
-  const pinch = d(THUMB_TIP, INDEX_TIP) / palm;
-  const open =
-    (d(INDEX_TIP, WRIST) + d(MIDDLE_TIP, WRIST) + d(RING_TIP, WRIST) + d(PINKY_TIP, WRIST)) / (4 * palm);
+
+  // 每个手指「指尖离腕 / 手掌长度」：伸开约 1.7~2.2，收起来约 1.0~1.2
+  const fingers = FINGERS.map((tip) => d(tip, WRIST) / palm);
+  const pinchIndex = d(THUMB_TIP, INDEX_TIP) / palm;
+  const pinchMiddle = d(THUMB_TIP, MIDDLE_TIP) / palm;
+  const open = fingers.reduce((s, v) => s + v, 0) / fingers.length;
+
   return {
     palm,
-    pinch,
+    fingers,
+    pinchIndex,
+    pinchMiddle,
+    pinch: Math.min(pinchIndex, pinchMiddle),   // 兼容旧界面：取更近的那个
     open,
-    // 手掌中心（归一化到 [-1,1]），留给「手左右摆动转树」用
     cx: (lm[MIDDLE_MCP].x - 0.5) * 2,
     cy: (lm[MIDDLE_MCP].y - 0.5) * 2,
   };
@@ -131,21 +142,48 @@ export class GestureEngine {
     }
 
     const a = this.cfg.smooth;
-    this.sm = this.sm
-      ? {
-          pinch: this.sm.pinch + (m.pinch - this.sm.pinch) * a,
-          open: this.sm.open + (m.open - this.sm.open) * a,
-          cx: this.sm.cx + (m.cx - this.sm.cx) * a,
-          cy: this.sm.cy + (m.cy - this.sm.cy) * a,
-        }
-      : { pinch: m.pinch, open: m.open, cx: m.cx, cy: m.cy };
-    this.metrics = { ...this.sm, palm: m.palm };   // 带上手掌尺寸，方便界面上显示/排查
-
+    if (this.sm) {
+      this.sm = {
+        fingers: this.sm.fingers.map((v, i) => v + (m.fingers[i] - v) * a),
+        pinchIndex: this.sm.pinchIndex + (m.pinchIndex - this.sm.pinchIndex) * a,
+        pinchMiddle: this.sm.pinchMiddle + (m.pinchMiddle - this.sm.pinchMiddle) * a,
+        cx: this.sm.cx + (m.cx - this.sm.cx) * a,
+        cy: this.sm.cy + (m.cy - this.sm.cy) * a,
+      };
+    } else {
+      this.sm = {
+        fingers: m.fingers.slice(),
+        pinchIndex: m.pinchIndex,
+        pinchMiddle: m.pinchMiddle,
+        cx: m.cx,
+        cy: m.cy,
+      };
+    }
+    const sm = this.sm;
     const g = this.gesture;
-    const pinching = this.sm.pinch < (g === 'PINCH' ? this.cfg.pinchExit : this.cfg.pinchEnter);
-    const opened = this.sm.open > (g === 'OPEN' ? this.cfg.openExit : this.cfg.openEnter);
-    const fisted = this.sm.open < (g === 'FIST' ? this.cfg.fistExit : this.cfg.fistEnter);
-    const raw = pinching ? 'PINCH' : opened ? 'OPEN' : fisted ? 'FIST' : 'NONE';
+
+    // 收起来的指数（握拳用）与伸开的指数（张开用），阈值带滞回
+    const foldT = g === 'FIST' ? this.cfg.fistExit : this.cfg.fistEnter;
+    const extT = g === 'OPEN' ? this.cfg.openExit : this.cfg.openEnter;
+    const folded = sm.fingers.filter((v) => v < foldT).length;
+    const extended = sm.fingers.filter((v) => v > extT).length;
+    const pinchNear = Math.min(sm.pinchIndex, sm.pinchMiddle);
+    const pinching = pinchNear < (g === 'PINCH' ? this.cfg.pinchExit : this.cfg.pinchEnter);
+
+    // 握拳优先于捏合：五指都收起来时，拇指蹭到食指也不会算成捏合
+    let raw = 'NONE';
+    if (folded >= 3) raw = 'FIST';
+    else if (pinching && folded <= 1) raw = 'PINCH';
+    else if (extended >= 3) raw = 'OPEN';
+
+    this.metrics = {
+      ...sm,
+      palm: m.palm,
+      open: sm.fingers.reduce((s, v) => s + v, 0) / sm.fingers.length,
+      pinch: pinchNear,
+      folded,
+      extended,
+    };
 
     if (raw === this.candidate) this.streak += 1;
     else {
@@ -180,21 +218,25 @@ export class GestureEngine {
 }
 
 /* ------------------------------------------------------------------ */
-/* 单测用：按「手掌长度、手指展开程度」造一只合成手，验证判定与防抖    */
+/* 单测用：按「手掌长度、各指展开程度、拇指与指尖距离」造一只合成手    */
 /* ------------------------------------------------------------------ */
 
 /**
- * 造 21 个关键点中的关键几个（其余用占位值，测量只用到其中 6 个点）
- * @param {{openRatio?:number, pinchRatio?:number, palm?:number, cx?:number, cy?:number, jitter?:()=>number}} opt
+ * @param {{
+ *   palm?:number, cx?:number, cy?:number,
+ *   fingers?:number[],            // 四个手指（食/中/无名/小指）的展开比，1.0≈收拢，2.0≈伸直
+ *   thumbToIndex?:number,         // 拇指尖到食指尖的距离 / 手掌长度
+ *   thumbToMiddle?:number,        // 拇指尖到中指尖的距离 / 手掌长度
+ * }} opt
  */
 export function synthHand(opt = {}) {
   const {
-    openRatio = 1.9,
-    pinchRatio = 1.0,
     palm = 0.12,
     cx = 0.5,
     cy = 0.5,
-    jitter = () => 0,
+    fingers = [1.9, 1.9, 1.85, 1.7],
+    thumbToIndex = 1.0,
+    thumbToMiddle = 1.4,
   } = opt;
 
   const lm = Array.from({ length: 21 }, () => ({ x: cx, y: cy, z: 0 }));
@@ -203,24 +245,18 @@ export function synthHand(opt = {}) {
   lm[WRIST] = { ...wrist };
   lm[MIDDLE_MCP] = { ...mcp };
 
-  // 四指的指尖都落在「离腕 openRatio * palm」的位置，于是 measure().open ≈ openRatio
-  const offsets = [
-    [INDEX_TIP, -0.3],
-    [MIDDLE_TIP, 0],
-    [RING_TIP, 0.3],
-    [PINKY_TIP, 0.55],
-  ];
-  for (const [idx, off] of offsets) {
-    lm[idx] = {
-      x: wrist.x + off * palm,
-      y: wrist.y - openRatio * palm,
-      z: 0,
-    };
-  }
-  // 拇指尖：与食指尖的距离 = pinchRatio * palm
+  const offsets = [-0.18, 0, 0.18, 0.34]; // 食/中/无名/小指的水平偏移（×palm）
+  FINGERS.forEach((tip, i) => {
+    const r = fingers[i];
+    lm[tip] = { x: wrist.x + offsets[i] * palm, y: wrist.y - r * palm, z: 0 };
+  });
+
+  // 拇指尖：贴着更近的那个指尖放（模拟拇指+食指 / 拇指+中指 捏）
+  const anchor = thumbToIndex <= thumbToMiddle ? lm[INDEX_TIP] : lm[MIDDLE_TIP];
+  const dist = Math.min(thumbToIndex, thumbToMiddle);
   lm[THUMB_TIP] = {
-    x: lm[INDEX_TIP].x + (pinchRatio * palm) / Math.SQRT2 + jitter(),
-    y: lm[INDEX_TIP].y + (pinchRatio * palm) / Math.SQRT2 + jitter(),
+    x: anchor.x + (dist * palm) / Math.SQRT2,
+    y: anchor.y + (dist * palm) / Math.SQRT2,
     z: 0,
   };
   return lm;
