@@ -139,7 +139,7 @@ export class GestureEngine {
           cy: this.sm.cy + (m.cy - this.sm.cy) * a,
         }
       : { pinch: m.pinch, open: m.open, cx: m.cx, cy: m.cy };
-    this.metrics = this.sm;
+    this.metrics = { ...this.sm, palm: m.palm };   // 带上手掌尺寸，方便界面上显示/排查
 
     const g = this.gesture;
     const pinching = this.sm.pinch < (g === 'PINCH' ? this.cfg.pinchExit : this.cfg.pinchEnter);
@@ -175,7 +175,7 @@ export class GestureEngine {
       }
     }
 
-    return { gesture: this.gesture, action, metrics: this.sm, hand: true, tooFar: false, streak: this.streak };
+    return { gesture: this.gesture, action, metrics: this.metrics, hand: true, tooFar: false, streak: this.streak };
   }
 }
 
