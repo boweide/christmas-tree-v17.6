@@ -502,12 +502,38 @@ window.addEventListener('keydown', (e) => {
         let CAM_STATE = 'idle', camStream = null, camStarting = false;
         window.CAM_STATE = CAM_STATE;
 
+        // 摄像头同一时间只能被一个页面占用：多标签页时互相礼让，切后台自动释放
+        let camBusyRetries = 0, camWasLive = false;
+        const CAM_TAB_ID = Math.random().toString(36).slice(2);
+        const camChannel = (typeof BroadcastChannel === 'function') ? new BroadcastChannel('xmas-camera') : null;
+        function stopCamera() {
+            if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
+            if (videoElement) { try { videoElement.srcObject = null; } catch (e) {} }
+            if (CAM_STATE === 'live') setCamState('idle');
+        }
+        function claimCamera() { if (camChannel) camChannel.postMessage({ type: 'take', id: CAM_TAB_ID }); }
+        if (camChannel) {
+            camChannel.onmessage = (e) => {
+                const d = e.data;
+                if (!d || d.type !== 'take' || d.id === CAM_TAB_ID) return;
+                if (camStream) { stopCamera(); setCamState('busy', '另一个标签页正在用摄像头，本页已释放'); }
+            };
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (camStream) { camWasLive = true; stopCamera(); }
+            } else if (camWasLive) {
+                camWasLive = false;
+                startCamera();
+            }
+        });
+
         function camHint() {
             switch (CAM_STATE) {
                 case 'live': return STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）';
                 case 'requesting': return ' · 摄像头连接中…';
                 case 'denied': return ' · 摄像头权限被拒：点『重试』';
-                case 'busy': return ' · 摄像头被其他页面占用：关掉后用『重试』';
+                case 'busy': return ' · 摄像头被占用：关掉相机 / 微信视频 / 其他圣诞树页面，再点『重试』';
                 case 'no-device': return ' · 没找到摄像头';
                 case 'ended': return ' · 摄像头已断开：点『重试』';
                 case 'error': return ' · 摄像头异常：点『重试』';
@@ -541,7 +567,7 @@ window.addEventListener('keydown', (e) => {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setCamState('no-device'); return false; }
             camStarting = true;
             try {
-                if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
+                stopCamera();
                 setCamState('requesting');
                 const stream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
@@ -555,14 +581,22 @@ window.addEventListener('keydown', (e) => {
                 const track = stream.getVideoTracks()[0];
                 if (track) track.addEventListener('ended', () => setCamState('ended'));
                 setCamState('live');
+                camBusyRetries = 0;
+                claimCamera();
                 return true;
             } catch (e) {
                 const n = (e && e.name) || '';
                 if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') {
                     setCamState('denied', '在地址栏摄像头图标里允许');
                 } else if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') {
-                    setCamState('busy', '关掉其他占用摄像头的标签页');
-                    setTimeout(() => { if (CAM_STATE === 'busy') startCamera(); }, 4000);
+                    // 手机上一次最多重试 3 次（每次 4s），避免一直抢摄像头把别人挤掉/自己卡死
+                    if (camBusyRetries < 3) {
+                        camBusyRetries += 1;
+                        setCamState('busy', `第 ${camBusyRetries}/3 次重试中…关掉相机、微信视频或其他圣诞树页面`);
+                        setTimeout(() => { if (CAM_STATE === 'busy') startCamera(); }, 4000);
+                    } else {
+                        setCamState('busy', '仍被占用：关掉相机/微信视频/其他开了圣诞树的标签页，再点『重试』');
+                    }
                 } else if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') {
                     setCamState('no-device');
                 } else {
@@ -649,7 +683,7 @@ window.addEventListener('keydown', (e) => {
 
         (function bindCamRetry() {
             const b = document.getElementById('cam-retry');
-            if (b) b.addEventListener('click', () => { if (handLandmarker) startCamera(); else initMediaPipe(); });
+            if (b) b.addEventListener('click', () => { camBusyRetries = 0; if (handLandmarker) startCamera(); else initMediaPipe(); });
         })();
 
         window.addEventListener('pagehide', () => {
