@@ -194,7 +194,7 @@
         #gesture-badge[data-g="FAR"] { color: #ffcc00; }
         #gesture-sens { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-top: 2px; }
         #gesture-sens .elegant-btn { padding: 3px 0; font-size: 10px; }
-        #gesture-sens .elegant-btn.active { background: rgba(212,175,55,0.2); border-color: #fff1c1; color: #fff; box-shadow: 0 0 10px rgba(212,175,55,0.35); }
+        #gesture-sens .elegant-btn.active, #shape-row .elegant-btn.active { background: rgba(212,175,55,0.2); border-color: #fff1c1; color: #fff; box-shadow: 0 0 10px rgba(212,175,55,0.35); }
         #wx-tip { position: fixed; left: 8px; right: 8px; bottom: calc(104px + env(safe-area-inset-bottom)); top: auto; z-index: 120; padding: 9px 12px; border-radius: 10px; background: rgba(30, 20, 10, 0.94); border: 1px solid rgba(212,175,55,0.6); color: #ffe6a8; font-size: 12px; line-height: 1.5; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
         #wx-tip b { color: #fff; }
         #wx-tip.pulse { animation: wxpulse 0.6s ease 3; }
@@ -202,7 +202,7 @@
     </style><script type="importmap">
         { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
     </script></head><body><div id="loader"><div class="spinner"></div><div class="loader-text">SYSTEM INITIALIZING</div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div> 
-                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="ui-title-sub" style="margin-top:8px;">手势灵敏度</div><div id="gesture-sens"><button class="elegant-btn" data-sens="stable">稳定</button><button class="elegant-btn" data-sens="normal">标准</button><button class="elegant-btn" data-sens="loose">灵敏</button></div><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">📷 隐藏画面</button><div id="env-check" style="grid-column: span 2; font-size: 9.5px; line-height: 1.5; color: #8f8f96; margin-top: 3px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">环境检测中…</div><div id="gesture-debug" style="grid-column: span 2; font-size: 9.5px; line-height: 1.5; color: #6f6f77; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">手势：未检测</div></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="cam-off"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="gesture-badge" data-g="NONE">· 没看到手</div><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" class="video-offscreen" autoplay playsinline muted></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
+                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><div class="interaction-grid" id="shape-row" style="margin-top:4px;"><button class="elegant-btn" data-shape="TREE">树 (1)</button><button class="elegant-btn" data-shape="STAR">星 (2)</button><button class="elegant-btn" data-shape="SPHERE">球 (3)</button><button class="elegant-btn" data-shape="HEART">心 (4)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="ui-title-sub" style="margin-top:8px;">手势灵敏度</div><div id="gesture-sens"><button class="elegant-btn" data-sens="stable">稳定</button><button class="elegant-btn" data-sens="normal">标准</button><button class="elegant-btn" data-sens="loose">灵敏</button></div><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">📷 隐藏画面</button><div id="env-check" style="grid-column: span 2; font-size: 9.5px; line-height: 1.5; color: #8f8f96; margin-top: 3px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">环境检测中…</div><div id="gesture-debug" style="grid-column: span 2; font-size: 9.5px; line-height: 1.5; color: #6f6f77; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">手势：未检测</div></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="cam-off"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="gesture-badge" data-g="NONE">· 没看到手</div><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" class="video-offscreen" autoplay playsinline muted></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
             <button class="mbtn" id="mb-tree"><b>🎄</b><span>聚合</span></button>
             <button class="mbtn" id="mb-scatter"><b>✨</b><span>散开</span></button>
             <button class="mbtn" id="mb-grab"><b>🖼</b><span>抓图</span></button>
@@ -227,7 +227,8 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             interaction: { rotationSpeed: 1.4, grabRadius: 0.25 }
         };
 
-        const STATE = { mode: 'TREE', focusTarget: null, focusType: 0, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, uiVisible: true, cameraVisible: true };
+        const STATE = { mode: 'TREE', shape: 'TREE', focusTarget: null, focusType: 0, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, uiVisible: true, cameraVisible: true };
+        const SHAPES = { TREE: '圣诞树', STAR: '星星', SPHERE: '球体', HEART: '爱心' };
         let manualRotateState = { x: 0, y: 0 };
         const FONT_STYLES = { 'style1': { font: "'Ma Shan Zheng', 'STXingkai', '华文行楷', 'KaiTi', 'Kaiti SC', '楷体', cursive", spacing: "4px", shadow: "2px 2px 8px rgba(180,50,50,0.8)", transform: "none" }, 'style2': { font: "'Cinzel', serif", spacing: "6px", shadow: "0 0 20px rgba(255,215,0,0.5)", transform: "none" }, 'style3': { font: "'Great Vibes', cursive", spacing: "1px", shadow: "0 0 15px rgba(255,200,255,0.7)", transform: "none" }, 'style4': { font: "'Monoton', cursive", spacing: "1px", shadow: "0 0 10px #fff", transform: "none" }, 'style5': { font: "'Abril Fatface', cursive", spacing: "0px", shadow: "0 5px 15px rgba(0,0,0,0.8)", transform: "none" } };
 
@@ -293,6 +294,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             initDraggableTitle();
             
             setMode('TREE');
+            try { setShape(localStorage.getItem('xmas_shape') || 'TREE'); } catch (e) { setShape('TREE'); }
         }
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
@@ -313,7 +315,8 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function refreshHint() {
             const hint = document.getElementById('gesture-hint');
             if (!hint) return;
-            const modeName = STATE.mode === 'TREE' ? '聚合 (圣诞树)' : (STATE.mode === 'SCATTER' ? '散开 (星云)' : '抓取照片');
+            const shapeName = (typeof SHAPES !== 'undefined' && SHAPES[STATE.shape]) ? SHAPES[STATE.shape] : '圣诞树';
+            const modeName = STATE.mode === 'TREE' ? ('聚合 (' + shapeName + ')') : (STATE.mode === 'SCATTER' ? '散开 (星云)' : '抓取照片');
             const tip = (typeof IS_MOBILE !== 'undefined' && IS_MOBILE) ? ' · 拖动旋转 / 双指缩放' : '';
             const cam = (typeof camHint === 'function') ? camHint() : '';
             // 摄像头开着但一直没识别到手时，直接给出可操作提示，而不是让用户干等
@@ -332,6 +335,15 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             STATE.focusTarget = null;
             refreshHint();
         }
+
+        // 切换聚合形态：圣诞树 / 星星 / 球体 / 爱心（散开时点选会自动收拢成新形态）
+        window.setShape = function (shape) {
+            if (!SHAPES[shape]) return;
+            STATE.shape = shape;
+            try { localStorage.setItem('xmas_shape', shape); } catch (e) {}
+            document.querySelectorAll('#shape-row button').forEach((b) => b.classList.toggle('active', b.dataset.shape === shape));
+            if (STATE.mode !== 'TREE') setMode('TREE'); else refreshHint();
+        };
 
         window.triggerPhotoGrab=()=> { 
             let cp=null,md=Infinity; 
@@ -401,6 +413,10 @@ window.addEventListener('keydown', (e) => {
                 if (code === 'Space') { e.preventDefault(); setMode('TREE'); }
                 if (k === 'z') setMode('SCATTER');
                 if (k === 'x') triggerPhotoGrab();
+                if (k === '1') setShape('TREE');
+                if (k === '2') setShape('STAR');
+                if (k === '3') setShape('SPHERE');
+                if (k === '4') setShape('HEART');
 
                 if (code === 'ArrowUp') manualRotateState.x = -1;
                 if (code === 'ArrowDown') manualRotateState.x = 1;
@@ -440,10 +456,39 @@ window.addEventListener('keydown', (e) => {
         }
 
         class Particle {
-            constructor(m,t,d=false){this.mesh=m;this.type=t;this.isDust=d;this.posTree=new THREE.Vector3();this.posScatter=new THREE.Vector3();this.baseScale=m.scale.x;this.photoId=null;const s=(t==='PHOTO')?0.3:2.0;this.spinSpeed=new THREE.Vector3((Math.random()-0.5)*s,(Math.random()-0.5)*s,(Math.random()-0.5)*s);this.calcPos();}
-            calcPos(){const h=CONFIG.particles.treeHeight;let t=Math.pow(Math.random(),0.8);const y=(t*h)-(h/2);let rm=Math.max(0.5,CONFIG.particles.treeRadius*(1.0-t));const a=t*50*Math.PI+Math.random()*Math.PI;const r=rm*(0.8+Math.random()*0.4);this.posTree.set(Math.cos(a)*r,y,Math.sin(a)*r);let rs=this.isDust?(12+Math.random()*20):(8+Math.random()*12);const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);this.posScatter.set(rs*Math.sin(ph)*Math.cos(th),rs*Math.sin(ph)*Math.sin(th),rs*Math.cos(ph));}
+            constructor(m,t,d=false){this.mesh=m;this.type=t;this.isDust=d;this.posTree=new THREE.Vector3();this.posScatter=new THREE.Vector3();this.posStar=new THREE.Vector3();this.posSphere=new THREE.Vector3();this.posHeart=new THREE.Vector3();this.baseScale=m.scale.x;this.photoId=null;const s=(t==='PHOTO')?0.3:2.0;this.spinSpeed=new THREE.Vector3((Math.random()-0.5)*s,(Math.random()-0.5)*s,(Math.random()-0.5)*s);this.calcPos();}
+            calcPos(){const h=CONFIG.particles.treeHeight;let t=Math.pow(Math.random(),0.8);const y=(t*h)-(h/2);let rm=Math.max(0.5,CONFIG.particles.treeRadius*(1.0-t));const a=t*50*Math.PI+Math.random()*Math.PI;const r=rm*(0.8+Math.random()*0.4);this.posTree.set(Math.cos(a)*r,y,Math.sin(a)*r);let rs=this.isDust?(12+Math.random()*20):(8+Math.random()*12);const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);this.posScatter.set(rs*Math.sin(ph)*Math.cos(th),rs*Math.sin(ph)*Math.sin(th),rs*Math.cos(ph));this.calcShapes();}
+            // 额外形态：星星 / 球体 / 爱心（全部面向相机、尺寸和树差不多大）
+            calcShapes(){
+                const R=CONFIG.particles.treeRadius;
+                // 球面：均匀采样
+                const rr=9.8*(0.94+Math.random()*0.06);
+                const th=Math.random()*Math.PI*2, ph=Math.acos(2*Math.random()-1);
+                this.posSphere.set(rr*Math.sin(ph)*Math.cos(th), rr*Math.cos(ph), rr*Math.sin(ph)*Math.sin(th));
+                // 五角星：在五角星多边形内做拒绝采样，边缘干净不糊
+                const outer=11.8, inner=4.9, pts=[];
+                for(let i=0;i<10;i++){const rr=(i%2===0)?outer:inner, aa=-Math.PI/2+i*Math.PI/5; pts.push([Math.cos(aa)*rr, Math.sin(aa)*rr]);}
+                let sx=0, sy=0, tries=0;
+                do {
+                    sx=(Math.random()*2-1)*outer; sy=(Math.random()*2-1)*outer;
+                    let inside=false;
+                    for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+                        const xi=pts[i][0], yi=pts[i][1], xj=pts[j][0], yj=pts[j][1];
+                        if(((yi>sy)!==(yj>sy)) && (sx < (xj-xi)*(sy-yi)/(yj-yi)+xi)) inside=!inside;
+                    }
+                    if(inside) break;
+                } while(++tries<48);
+                this.posStar.set(sx, sy, (Math.random()-0.5)*2.2);
+                // 爱心：经典心形参数方程 + z 方向厚度
+                const t=Math.random()*Math.PI*2;
+                const hx=16*Math.pow(Math.sin(t),3);
+                const hy=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+                const sc=0.78, fill=Math.sqrt(Math.random())*0.97;
+                this.posHeart.set(hx*sc*fill, hy*sc*fill+2.0, (Math.random()-0.5)*2.8*(1-fill*0.55));
+            }
             update(dt,mode,ft){
-                let tg=this.posTree; if(mode==='SCATTER')tg=this.posScatter; else if(mode==='FOCUS'){if(this.mesh===ft){let off=new THREE.Vector3(0,1,38);if(STATE.focusType===1)off.set(-4,2,35);else if(STATE.focusType===2)off.set(3,0,32);else if(STATE.focusType===3)off.set(0,-2.5,30);const im=new THREE.Matrix4().copy(mainGroup.matrixWorld).invert();tg=off.applyMatrix4(im);}else tg=this.posScatter;}
+                const shapePos=STATE.shape==='STAR'?this.posStar:(STATE.shape==='SPHERE'?this.posSphere:(STATE.shape==='HEART'?this.posHeart:this.posTree));
+                let tg=shapePos; if(mode==='SCATTER')tg=this.posScatter; else if(mode==='FOCUS'){if(this.mesh===ft){let off=new THREE.Vector3(0,1,38);if(STATE.focusType===1)off.set(-4,2,35);else if(STATE.focusType===2)off.set(3,0,32);else if(STATE.focusType===3)off.set(0,-2.5,30);const im=new THREE.Matrix4().copy(mainGroup.matrixWorld).invert();tg=off.applyMatrix4(im);}else tg=this.posScatter;}
                 const ls=(mode==='FOCUS'&&this.mesh===ft)?9.0:6.0; this.mesh.position.lerp(tg,ls*dt);
                 if(mode==='SCATTER'){this.mesh.rotation.x+=this.spinSpeed.x*dt;this.mesh.rotation.y+=this.spinSpeed.y*dt;this.mesh.rotation.z+=this.spinSpeed.z*dt;}else if(mode==='TREE'){this.mesh.rotation.x=THREE.MathUtils.lerp(this.mesh.rotation.x,0,dt);this.mesh.rotation.z=THREE.MathUtils.lerp(this.mesh.rotation.z,0,dt);this.mesh.rotation.y+=0.5*dt;}
                 if(mode==='FOCUS'&&this.mesh===ft){this.mesh.lookAt(camera.position);if(STATE.focusType===1)this.mesh.rotateZ(0.38);if(STATE.focusType===2)this.mesh.rotateZ(-0.15);if(STATE.focusType===3)this.mesh.rotateX(-0.4);}
@@ -907,8 +952,8 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             window.__sheet(false);
             window.toggleUI = function () { window.__sheet(!window.__sheetOpen); };
             document.querySelectorAll('button.elegant-btn').forEach(b => {
-                if (!/\((SPACE|Z|X)\)/i.test(b.textContent || '')) return;
-                b.textContent = b.textContent.replace(/\s*\((SPACE|Z|X)\)/gi, '').trim();
+                if (!/\((SPACE|Z|X|1|2|3|4)\)/i.test(b.textContent || '')) return;
+                b.textContent = b.textContent.replace(/\s*\((SPACE|Z|X|1|2|3|4)\)/gi, '').trim();
             });
             document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
         }
@@ -962,6 +1007,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             bind('mb-tree', () => window.setMode('TREE'));
             bind('mb-scatter', () => window.setMode('SCATTER'));
             bind('mb-grab', () => window.triggerPhotoGrab());
+            document.querySelectorAll('#shape-row button').forEach(b => b.addEventListener('click', () => setShape(b.dataset.shape)));
             bind('mb-cam', () => { if (CAM_STATE === 'live') window.toggleCameraDisplay(); else window.initGestures(); });
             bind('mb-settings', () => { if (window.__sheet) window.__sheet(!window.__sheetOpen); });
 
