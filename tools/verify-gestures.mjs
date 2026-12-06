@@ -129,6 +129,15 @@ const main = async () => {
     ['HEART']
   );
 
+  console.log('\n[9] 双手比心 → 爱心形态');
+  check(
+    'dual-shape',
+    await evalJs(
+      "(() => { __gestureReset('normal'); const a = __mkHand(0, 1.0, 0.12, 0.47, 0.5, [1.5, 1.5, 1.5, 1.5]); const b = __mkHand(0, 1.0, 0.12, 0.51, 0.5, [1.5, 1.5, 1.5, 1.5]); window.__t0 = 0; for (let i = 0; i < 8; i++) __gestureFeed([a, b], (window.__t0 += 33)); const el = document.querySelector('#shape-row .active'); return [el ? el.dataset.shape : null]; })()"
+    ),
+    ['HEART']
+  );
+
   console.log('\n控制台错误：', errors.length ? errors : '无');
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} 通过`);

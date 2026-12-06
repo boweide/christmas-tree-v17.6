@@ -1,6 +1,6 @@
 // node tools/test-gestures.mjs
 import assert from 'node:assert/strict';
-import { GestureEngine, measure, synthHand, PRESETS, MIN_PALM } from '../gestures.js';
+import { GestureEngine, measure, synthHand, PRESETS, MIN_PALM, twoHandHeart } from '../gestures.js';
 
 let pass = 0;
 const ok = (name, fn) => {
@@ -94,6 +94,22 @@ ok('半握手（不上不下）→ NONE，不乱触发', () => {
   const e = new GestureEngine('normal');
   feed(e, RELAX, 12);
   assert.equal(e.gesture, 'NONE');
+});
+
+
+ok('双手比心：两手食指伸出、指尖贴在一起 → true', () => {
+  const a = synthHand({ cx: 0.47, fingers: [1.5, 1.5, 1.5, 1.5] });
+  const b = synthHand({ cx: 0.51, fingers: [1.5, 1.5, 1.5, 1.5] });
+  assert.equal(twoHandHeart([a, b], 1), true);
+});
+ok('两只手离很远 → false', () => {
+  const a = synthHand({ cx: 0.3, fingers: [1.5, 1.5, 1.5, 1.5] });
+  const b = synthHand({ cx: 0.7, fingers: [1.5, 1.5, 1.5, 1.5] });
+  assert.equal(twoHandHeart([a, b], 1), false);
+});
+ok('只有一只手 → false', () => {
+  const a = synthHand({ fingers: [1.5, 1.5, 1.5, 1.5] });
+  assert.equal(twoHandHeart([a], 1), false);
 });
 
 console.log('\n[3] 响应速度');

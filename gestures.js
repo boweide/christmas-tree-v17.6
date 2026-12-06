@@ -296,3 +296,34 @@ export function synthHand(opt = {}) {
   };
   return lm;
 }
+
+/**
+ * 双手比心：两只手都把食指伸出来，指尖（拇指/食指）靠在一起拼成一颗心。
+ * 单看一只手和「捏合」很像，所以只有在检测到两只手时才判定。
+ * @param {Array<Array>} hands MediaPipe 返回的 landmarks 数组（最多 2 只）
+ */
+export function twoHandHeart(hands, aspect = 4 / 3) {
+  if (!Array.isArray(hands) || hands.length < 2) return false;
+  const [a, b] = hands;
+  if (!a || !b || a.length < 21 || b.length < 21) return false;
+
+  const dx = (p, q) => (p.x - q.x) * aspect;
+  const dy = (p, q) => p.y - q.y;
+  const d = (p, q) => Math.hypot(dx(p, q), dy(p, q));
+
+  const palmA = d(a[0], a[9]) || 1e-6;
+  const palmB = d(b[0], b[9]) || 1e-6;
+  const palm = (palmA + palmB) / 2;
+
+  // 两手拇指尖/食指尖两两之间的最小距离
+  let best = Infinity;
+  for (const i of [4, 8]) for (const j of [4, 8]) best = Math.min(best, d(a[i], b[j]));
+  const tipGap = best / palm;
+
+  // 两只手都得把食指伸出来，并且两手中心别离太远（避免两只拳头随便靠近就触发）
+  const idxA = d(a[8], a[0]) / palmA;
+  const idxB = d(b[8], b[0]) / palmB;
+  const centerGap = d(a[9], b[9]) / palm;
+
+  return tipGap < 0.75 && idxA > 1.15 && idxB > 1.15 && centerGap < 4.5;
+}
