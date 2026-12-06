@@ -34,6 +34,7 @@ export const PRESETS = {
     pinchEnter: 0.42, pinchExit: 0.68,
     openEnter: 1.68, openExit: 1.46,
     fistEnter: 1.24, fistExit: 1.40,
+    thumbUpEnter: 0.95, thumbUpExit: 0.70, heartThumbBelow: 0.70, heartIndexMin: 1.20,
     smooth: 0.35,
   },
   normal: {
@@ -43,6 +44,7 @@ export const PRESETS = {
     pinchEnter: 0.50, pinchExit: 0.78,
     openEnter: 1.62, openExit: 1.44,
     fistEnter: 1.30, fistExit: 1.46,
+    thumbUpEnter: 0.85, thumbUpExit: 0.60, heartThumbBelow: 0.80, heartIndexMin: 1.25,
     smooth: 0.55,
   },
   loose: {
@@ -52,6 +54,7 @@ export const PRESETS = {
     pinchEnter: 0.58, pinchExit: 0.85,
     openEnter: 1.55, openExit: 1.40,
     fistEnter: 1.36, fistExit: 1.52,
+    thumbUpEnter: 0.75, thumbUpExit: 0.50, heartThumbBelow: 0.90, heartIndexMin: 1.18,
     smooth: 0.65,
   },
 };
@@ -72,6 +75,9 @@ export function measure(lm, aspect = 4 / 3) {
   const pinchIndex = d(THUMB_TIP, INDEX_TIP) / palm;
   const pinchMiddle = d(THUMB_TIP, MIDDLE_TIP) / palm;
   const open = fingers.reduce((s, v) => s + v, 0) / fingers.length;
+  // 拇指：离腕多远、指尖比掌心高多少（图像里 y 越小越高）——用来区分「点赞」和「握拳/比心」
+  const thumbRatio = d(THUMB_TIP, WRIST) / palm;
+  const thumbAbove = (lm[MIDDLE_MCP].y - lm[THUMB_TIP].y) / palm;
 
   return {
     palm,
@@ -79,6 +85,8 @@ export function measure(lm, aspect = 4 / 3) {
     pinchIndex,
     pinchMiddle,
     pinch: Math.min(pinchIndex, pinchMiddle),   // 兼容旧界面：取更近的那个
+    thumbRatio,
+    thumbAbove,
     open,
     cx: (lm[MIDDLE_MCP].x - 0.5) * 2,
     cy: (lm[MIDDLE_MCP].y - 0.5) * 2,
@@ -147,6 +155,7 @@ export class GestureEngine {
         fingers: this.sm.fingers.map((v, i) => v + (m.fingers[i] - v) * a),
         pinchIndex: this.sm.pinchIndex + (m.pinchIndex - this.sm.pinchIndex) * a,
         pinchMiddle: this.sm.pinchMiddle + (m.pinchMiddle - this.sm.pinchMiddle) * a,
+        thumbAbove: this.sm.thumbAbove + (m.thumbAbove - this.sm.thumbAbove) * a,
         cx: this.sm.cx + (m.cx - this.sm.cx) * a,
         cy: this.sm.cy + (m.cy - this.sm.cy) * a,
       };
@@ -155,6 +164,7 @@ export class GestureEngine {
         fingers: m.fingers.slice(),
         pinchIndex: m.pinchIndex,
         pinchMiddle: m.pinchMiddle,
+        thumbAbove: m.thumbAbove,
         cx: m.cx,
         cy: m.cy,
       };
@@ -163,16 +173,22 @@ export class GestureEngine {
     const g = this.gesture;
 
     // 收起来的指数（握拳用）与伸开的指数（张开用），阈值带滞回
-    const foldT = g === 'FIST' ? this.cfg.fistExit : this.cfg.fistEnter;
+    const foldT = g === 'FIST' || g === 'THUMB' || g === 'HEART' ? this.cfg.fistExit : this.cfg.fistEnter;
     const extT = g === 'OPEN' ? this.cfg.openExit : this.cfg.openEnter;
     const folded = sm.fingers.filter((v) => v < foldT).length;
     const extended = sm.fingers.filter((v) => v > extT).length;
     const pinchNear = Math.min(sm.pinchIndex, sm.pinchMiddle);
-    const pinching = pinchNear < (g === 'PINCH' ? this.cfg.pinchExit : this.cfg.pinchEnter);
+    const pinching = pinchNear < (g === 'PINCH' || g === 'HEART' ? this.cfg.pinchExit : this.cfg.pinchEnter);
+    const thumbUpT = g === 'THUMB' ? this.cfg.thumbUpExit : this.cfg.thumbUpEnter;
+    const thumbUp = sm.thumbAbove > thumbUpT;
 
-    // 握拳优先于捏合：五指都收起来时，拇指蹭到食指也不会算成捏合
+    // 判定优先级：比心 → 点赞 → 握拳 → 捏合 → 张开
+    // 比心：拇指和食指指尖贴在一起，同时另外两三根手指是蜷起来的（区别于「两指捏」其余手指伸开）
+    // 点赞：四指蜷起，拇指竖起（指尖明显高于掌心），且没有和食指捏在一起
     let raw = 'NONE';
-    if (folded >= 3) raw = 'FIST';
+    if (folded >= 2 && pinching && sm.fingers[0] > this.cfg.heartIndexMin && sm.thumbAbove < this.cfg.heartThumbBelow) raw = 'HEART';
+    else if (folded >= 3 && thumbUp && !pinching) raw = 'THUMB';
+    else if (folded >= 3) raw = 'FIST';
     else if (pinching && folded <= 1) raw = 'PINCH';
     else if (extended >= 3) raw = 'OPEN';
 
@@ -183,6 +199,7 @@ export class GestureEngine {
       pinch: pinchNear,
       folded,
       extended,
+      thumbUp,
     };
 
     if (raw === this.candidate) this.streak += 1;
@@ -208,6 +225,16 @@ export class GestureEngine {
       } else if (raw === 'FIST') {
         if (now - this.lastModeAt >= this.cfg.modeCooldownMs) {
           action = 'tree';
+          this.lastModeAt = now;
+        }
+      } else if (raw === 'HEART') {
+        if (now - this.lastModeAt >= this.cfg.modeCooldownMs) {
+          action = 'heart';
+          this.lastModeAt = now;
+        }
+      } else if (raw === 'THUMB') {
+        if (now - this.lastModeAt >= this.cfg.modeCooldownMs) {
+          action = 'thumb';
           this.lastModeAt = now;
         }
       }
@@ -237,6 +264,8 @@ export function synthHand(opt = {}) {
     fingers = [1.9, 1.9, 1.85, 1.7],
     thumbToIndex = 1.0,
     thumbToMiddle = 1.4,
+    thumbUp = null,      // 给了这个值就按「拇指竖起」摆放（点赞用）
+    thumbSide = -0.2,
   } = opt;
 
   const lm = Array.from({ length: 21 }, () => ({ x: cx, y: cy, z: 0 }));
@@ -250,6 +279,12 @@ export function synthHand(opt = {}) {
     const r = fingers[i];
     lm[tip] = { x: wrist.x + offsets[i] * palm, y: wrist.y - r * palm, z: 0 };
   });
+
+  if (thumbUp != null) {
+    // 拇指指尖在掌心上方 thumbUp 个手掌长度处
+    lm[THUMB_TIP] = { x: mcp.x + thumbSide * palm, y: mcp.y - thumbUp * palm, z: 0 };
+    return lm;
+  }
 
   // 拇指尖：贴着更近的那个指尖放（模拟拇指+食指 / 拇指+中指 捏）
   const anchor = thumbToIndex <= thumbToMiddle ? lm[INDEX_TIP] : lm[MIDDLE_TIP];

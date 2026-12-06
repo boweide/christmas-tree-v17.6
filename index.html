@@ -746,7 +746,7 @@ window.addEventListener('keydown', (e) => {
         // 判定逻辑在 gestures.js 里，用「除以手掌长度」的比值，不受手大手小、离远离开影响。
         const GESTURE_PRESET_KEY = 'xmas_gesture_preset_v176';
         const gestureEngine = new GestureEngine((() => { try { return localStorage.getItem(GESTURE_PRESET_KEY) || 'normal'; } catch (e) { return 'normal'; } })());
-        const GESTURE_LABEL = { NONE: '· 等待手势', PINCH: '🤏 捏合', OPEN: '🖐 张开', FIST: '✊ 握拳' };
+        const GESTURE_LABEL = { NONE: '· 等待手势', PINCH: '🤏 捏合', OPEN: '🖐 张开', FIST: '✊ 握拳', HEART: '🫰 比心', THUMB: '👍 点赞' };
 
         function gestureAspect() {
             const v = videoElement;
@@ -784,6 +784,8 @@ window.addEventListener('keydown', (e) => {
             if (out.action === 'grab') triggerPhotoGrab();
             else if (out.action === 'scatter' && STATE.mode !== 'SCATTER') setMode('SCATTER');
             else if (out.action === 'tree' && STATE.mode !== 'TREE') setMode('TREE');
+            else if (out.action === 'heart') setShape('HEART');
+            else if (out.action === 'thumb') { const order = ['TREE','STAR','SPHERE','HEART']; setShape(order[(order.indexOf(STATE.shape) + 1) % order.length]); }
             // 抓图进入 FOCUS 后，手一松就退回散开（保持原版手感）
             if (STATE.mode === 'FOCUS' && out.gesture !== 'PINCH') setMode('SCATTER');
         }

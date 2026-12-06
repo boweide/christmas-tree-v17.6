@@ -37,12 +37,12 @@ async function waitJson(url, tries = 60) {
 }
 
 const PAGE_HELPERS = `
-window.__mkHand = (openRatio, pinchRatio, palm = 0.12, cx = 0.5, cy = 0.5) => {
+window.__mkHand = (openRatio, pinchRatio, palm = 0.12, cx = 0.5, cy = 0.5, fingers = null) => {
   const lm = Array.from({ length: 21 }, () => ({ x: cx, y: cy, z: 0 }));
   const wrist = { x: cx, y: cy + palm / 2 };
   const mcp = { x: cx, y: cy - palm / 2 };
   lm[0] = wrist; lm[9] = mcp;
-  [[8, 0], [12, 0], [16, 0], [20, 0]].forEach(([i]) => { lm[i] = { x: wrist.x, y: wrist.y - openRatio * palm, z: 0 }; });
+  [[8, 0], [12, 0], [16, 0], [20, 0]].forEach(([i], k) => { const r = fingers ? fingers[k] : openRatio; lm[i] = { x: wrist.x, y: wrist.y - r * palm, z: 0 }; });
   lm[4] = { x: lm[8].x, y: lm[8].y + pinchRatio * palm, z: 0 };
   return lm;
 };
@@ -119,6 +119,15 @@ const main = async () => {
 
   console.log('\n[7] 徽标显示当前手势');
   check('badge', await evalJs(`(() => { __gestureReset('normal'); __runFrames(__mkHand(1.9, 1.0), 12); const b = document.getElementById('gesture-badge'); return [b.innerText.includes('张开'), b.dataset.g]; })()`), [true, 'OPEN']);
+
+  console.log('\n[8] 比心 → 切爱心形态');
+  check(
+    'shape',
+    await evalJs(
+      "(() => { __gestureReset('normal'); __runFrames(__mkHand(0, 0.2, 0.12, 0.5, 0.5, [1.45, 1.1, 1.08, 1.05]), 10); const b = document.querySelector('#shape-row .active'); return [b ? b.dataset.shape : null]; })()"
+    ),
+    ['HEART']
+  );
 
   console.log('\n控制台错误：', errors.length ? errors : '无');
   const failed = results.filter((r) => !r.ok).length;

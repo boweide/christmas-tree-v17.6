@@ -64,6 +64,26 @@ ok('拇指+食指+中指三指捏 → 也是 PINCH', () => {
   feed(e, PINCH_3, 10);
   assert.equal(e.gesture, 'PINCH');
 });
+
+ok('比心（拇指食指贴一起 + 其余蜷起）→ HEART', () => {
+  const e = new GestureEngine('normal');
+  const hand = synthHand({ fingers: [1.45, 1.1, 1.08, 1.05], thumbToIndex: 0.2, thumbToMiddle: 1.3 });
+  const outs = feed(e, hand, 10);
+  assert.equal(e.gesture, 'HEART');
+  assert.equal(outs.filter((o) => o.action === 'heart').length, 1);
+});
+ok('点赞（四指蜷起 + 拇指竖起）→ THUMB', () => {
+  const e = new GestureEngine('normal');
+  const hand = synthHand({ fingers: [1.05, 1.05, 1.05, 1.0], thumbUp: 1.15, thumbSide: -0.25 });
+  feed(e, hand, 10);
+  assert.equal(e.gesture, 'THUMB');
+});
+ok('普通握拳不会误判成比心/点赞', () => {
+  const e = new GestureEngine('normal');
+  feed(e, FIST, 10);
+  assert.equal(e.gesture, 'FIST');
+});
+
 ok('张开五指 → OPEN，只发一次 scatter', () => {
   const e = new GestureEngine('normal');
   const outs = feed(e, OPEN, 10);

@@ -2,7 +2,7 @@
  * - 页面导航：网络优先（保证更新能进来），断网回落缓存
  * - 静态资源：缓存优先，命中后秒开；three / mediapipe / 模型首次用到时才进缓存
  */
-const CACHE = 'xmas-v176-8';
+const CACHE = 'xmas-v176-9';
 const SHELL = [
   './',
   './index.html',
