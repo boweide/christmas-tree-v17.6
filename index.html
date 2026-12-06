@@ -109,6 +109,7 @@
         
 
         /* ================= 4. 摄像头状态 ================= */
+        #raw-preview-btn { position: absolute; right: 3px; top: 3px; width: 20px; height: 18px; padding: 0; font-size: 11px; line-height: 1; border-radius: 4px; border: 1px solid rgba(212,175,55,.45); background: rgba(0,0,0,.55); color: #d4af37; cursor: pointer; z-index: 32; }
         #cam-msg { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; font-size: 9px; line-height: 1.25;
             color: #f1d78a; background: linear-gradient(transparent, rgba(0,0,0,0.8)); text-align: center; pointer-events: none; }
         .cam-retry { position: absolute; top: 2px; left: 2px; display: none; padding: 2px 7px; font-size: 10px; line-height: 1.4;
@@ -204,10 +205,11 @@
         #dedication:empty:before { content: attr(data-placeholder); opacity: .45; }
         body.heart-mode #dedication { color: #ffd0e0; text-shadow: 0 0 22px rgba(255,120,170,.65), 0 2px 6px rgba(0,0,0,.85); }
         @media (max-width: 760px) { #dedication { font-size: 15px; letter-spacing: 1.5px; top: 58%; } }
+        #vignette { position: absolute; inset: 0; pointer-events: none; z-index: 6; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 42%, rgba(0,0,0,.55) 100%); }
     </style><script type="importmap">
         { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
-    </script></head><body><div id="loader"><div class="spinner"></div><div class="loader-text">SYSTEM INITIALIZING</div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="dedication" contenteditable="true" spellcheck="false" data-placeholder="点这里写一句祝福">致 海星 · 圣诞快乐</div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div> 
-                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><div class="interaction-grid" id="shape-row" style="margin-top:4px;"><button class="elegant-btn" data-shape="TREE">树 (1)</button><button class="elegant-btn" data-shape="STAR">星 (2)</button><button class="elegant-btn" data-shape="SPHERE">球 (3)</button><button class="elegant-btn" data-shape="HEART">心 (4)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="ui-title-sub" style="margin-top:8px;">手势灵敏度</div><div id="gesture-sens"><button class="elegant-btn" data-sens="stable">稳定</button><button class="elegant-btn" data-sens="normal">标准</button><button class="elegant-btn" data-sens="loose">灵敏</button></div><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">📷 隐藏画面</button><div id="env-check" style="grid-column: span 2; font-size: 9.5px; line-height: 1.5; color: #8f8f96; margin-top: 3px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">环境检测中…</div><div id="gesture-debug" style="grid-column: span 2; font-size: 9.5px; line-height: 1.5; color: #6f6f77; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">手势：未检测</div></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="cam-off"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="gesture-badge" data-g="NONE">· 没看到手</div><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" class="video-offscreen" autoplay playsinline muted></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
+    </script></head><body><div id="loader"><div class="spinner"></div><div class="loader-text">SYSTEM INITIALIZING</div></div><div id="canvas-container"></div><div id="vignette"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="dedication" contenteditable="true" spellcheck="false" data-placeholder="点这里写一句祝福">致 海星 · 圣诞快乐</div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div> 
+                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><div class="interaction-grid" id="shape-row" style="margin-top:4px;"><button class="elegant-btn" data-shape="TREE">树 (1)</button><button class="elegant-btn" data-shape="STAR">星 (2)</button><button class="elegant-btn" data-shape="SPHERE">球 (3)</button><button class="elegant-btn" data-shape="HEART">心 (4)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="ui-title-sub" style="margin-top:8px;">手势灵敏度</div><div id="gesture-sens"><button class="elegant-btn" data-sens="stable">稳定</button><button class="elegant-btn" data-sens="normal">标准</button><button class="elegant-btn" data-sens="loose">灵敏</button></div><div class="control-row" style="margin-top:4px;"><button class="elegant-btn" id="dual-btn" style="width:100%;font-size:10px;" onclick="toggleDualMode()">🫰 双手比心：关</button></div><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">📷 隐藏画面</button><details id="diag" style="grid-column: span 2; font-size: 9.5px; color: #8f8f96; margin-top: 3px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 3px;"><summary style="cursor: pointer; outline: none;">环境自检 / 手势读数</summary><div id="env-check" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">环境检测中…</div><div id="gesture-debug" style="color: #6f6f77; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">手势：未检测</div></details></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="cam-off"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="gesture-badge" data-g="NONE">· 没看到手</div><button id="raw-preview-btn" onclick="toggleRawPreview()">👁</button><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" class="video-offscreen" autoplay playsinline muted></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
             <button class="mbtn" id="mb-tree"><b>🎄</b><span>聚合</span></button>
             <button class="mbtn" id="mb-scatter"><b>✨</b><span>散开</span></button>
             <button class="mbtn" id="mb-grab"><b>🖼</b><span>抓图</span></button>
@@ -226,7 +228,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         let CONFIG = {
             colors: { bg: 0x000000, champagneGold: 0xffd966, deepGreen: 0x03180a, accentRed: 0x990000 },
-            particles: { count: 1500, dustCount: 2500, treeHeight: 24, treeRadius: 8 },
+            particles: { count: 2200, dustCount: 3000, treeHeight: 24, treeRadius: 8 },
             snow: { count: 1500, range: 70, speed: 3.5, sizeBase: 0.12, sizeVar: 0.1 }, 
             camera: { z: 50 },
             interaction: { rotationSpeed: 1.4, grabRadius: 0.25 }
@@ -295,6 +297,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             // 手机/省流：手势模型约 24MB，等用户点「手势」再加载，避免一进页面就弹摄像头权限
             if (!IS_MOBILE) initMediaPipe();
             renderEnvCheck();
+            { const b = document.getElementById('dual-btn'); if (b) b.textContent = DUAL_MODE ? '🫰 双手比心：开' : '🫰 双手比心：关'; }
             initDedication();
             if (IS_WECHAT) mountWxTip();
             initDraggableTitle();
@@ -528,7 +531,7 @@ window.addEventListener('keydown', (e) => {
         let petalMesh = null, petalData = [], decorGroup = null, decorRings = [], heartLight = null;
         function createPetals() {
             if (petalMesh) { scene.remove(petalMesh); petalMesh.geometry.dispose(); petalMesh.material.dispose(); petalMesh = null; petalData = []; }
-            const COUNT = IS_MOBILE ? 90 : 180;
+            const COUNT = IS_MOBILE ? 70 : 260;
             const c = document.createElement('canvas'); c.width = 64; c.height = 64;
             const x = c.getContext('2d');
             const g = x.createRadialGradient(32, 26, 4, 32, 32, 30);
@@ -553,10 +556,18 @@ window.addEventListener('keydown', (e) => {
         function setupDecor() {
             decorGroup = new THREE.Group(); scene.add(decorGroup);
             // 月亮 + 柔光
-            const moon = new THREE.Mesh(new THREE.SphereGeometry(3.0, 32, 32), new THREE.MeshBasicMaterial({ color: 0xfff4d0 }));
+            const mc = document.createElement('canvas'); mc.width = 256; mc.height = 128;
+            const mx = mc.getContext('2d');
+            mx.fillStyle = '#fff4d0'; mx.fillRect(0, 0, 256, 128);
+            for (let i = 0; i < 26; i++) {
+                const r = 3 + Math.random() * 12, px = Math.random() * 256, py = Math.random() * 128;
+                const g2 = mx.createRadialGradient(px, py, 1, px, py, r);
+                g2.addColorStop(0, 'rgba(214,196,160,.55)'); g2.addColorStop(1, 'rgba(214,196,160,0)');
+                mx.fillStyle = g2; mx.beginPath(); mx.arc(px, py, r, 0, Math.PI * 2); mx.fill();
+            }
+            const moonTex = new THREE.CanvasTexture(mc);
+            const moon = new THREE.Mesh(new THREE.SphereGeometry(3.0, 32, 32), new THREE.MeshBasicMaterial({ map: moonTex }));
             moon.position.set(22, 17, -40); decorGroup.add(moon);
-            const halo = new THREE.Mesh(new THREE.SphereGeometry(6.2, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.10, depthWrite: false }));
-            halo.position.copy(moon.position); decorGroup.add(halo);
             // 星座连线
             const pts = [[-26, 20, -44], [-16, 25, -46], [-8, 18, -45], [-20, 12, -42], [-30, 8, -40], [6, 22, -46], [14, 16, -44], [22, 8, -42]];
             const starGeo = new THREE.BufferGeometry().setFromPoints(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2])));
@@ -747,6 +758,15 @@ window.addEventListener('keydown', (e) => {
            1) three.js 已随仓库放在 ./vendor/three，不再依赖 jsdelivr，断网/CDN 被墙也能看树。
            2) 手势模型从顶部静态 import 改成点击摄像头后才动态加载，任何一个源挂了都不影响主场景。
            3) 源顺序：本地 vendor → jsdelivr → unpkg；模型：本地 models/ → Google 官方。 */
+        let DUAL_MODE = (() => { try { return localStorage.getItem('xmas_dual') === '1'; } catch (e) { return false; } })();
+        window.toggleDualMode = async function () {
+            DUAL_MODE = !DUAL_MODE;
+            try { localStorage.setItem('xmas_dual', DUAL_MODE ? '1' : '0'); } catch (e) {}
+            const b = document.getElementById('dual-btn');
+            if (b) b.textContent = DUAL_MODE ? '🫰 双手比心：开' : '🫰 双手比心：关';
+            if (handLandmarker) { try { handLandmarker.close(); } catch (e) {} handLandmarker = null; }
+            if (CAM_STATE === 'live') { await initMediaPipe(); }
+        };
         const VISION_SOURCES = [
             './vendor/mediapipe/vision_bundle.mjs',
             'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm',
@@ -797,7 +817,7 @@ window.addEventListener('keydown', (e) => {
                             const v = await vision.FilesetResolver.forVisionTasks(wasmBase);
                             handLandmarker = await vision.HandLandmarker.createFromOptions(v, {
                                 baseOptions: { modelAssetPath: modelPath, delegate: delegate },
-                                runningMode: 'VIDEO', numHands: 2
+                                runningMode: 'VIDEO', numHands: DUAL_MODE ? 2 : 1
                             });
                             console.log('[vision] ready:', wasmBase, delegate, modelPath);
                             predictWebcam();
@@ -823,7 +843,35 @@ window.addEventListener('keydown', (e) => {
         window.addEventListener('pagehide', () => {
             if (camStream) camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
         });
-        function renderWebcamPreview(){const c=document.getElementById('webcam-canvas'),x=c.getContext('2d',{willReadFrequently:true});function d(){if(videoElement.readyState>=2)x.drawImage(videoElement,0,0,c.width,c.height);requestAnimationFrame(d)}d()}
+        let showRawPreview = false;
+        const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+        window.toggleRawPreview = function () {
+            showRawPreview = !showRawPreview;
+            const b = document.getElementById('raw-preview-btn');
+            if (b) b.textContent = showRawPreview ? '🙈' : '👁';
+        };
+        function renderWebcamPreview(){
+            const c=document.getElementById('webcam-canvas'), x=c.getContext('2d');
+            (function draw(){
+                requestAnimationFrame(draw);
+                if(!videoElement || videoElement.readyState<2) return;
+                if(showRawPreview){ x.drawImage(videoElement,0,0,c.width,c.height); return; }
+                // 隐私模式：只画骨架点，不显示摄像头画面
+                x.fillStyle='#050505'; x.fillRect(0,0,c.width,c.height);
+                const hands = window.__lastHands || [];
+                if(!hands.length){
+                    x.fillStyle='rgba(212,175,55,.55)'; x.font='15px sans-serif'; x.textAlign='center';
+                    x.fillText('把手放进画面', c.width/2, c.height/2);
+                    return;
+                }
+                hands.forEach((lm)=>{
+                    x.strokeStyle='rgba(212,175,55,.9)'; x.lineWidth=2;
+                    HAND_LINKS.forEach(([a,b])=>{ x.beginPath(); x.moveTo(lm[a].x*c.width, lm[a].y*c.height); x.lineTo(lm[b].x*c.width, lm[b].y*c.height); x.stroke(); });
+                    x.fillStyle='#ffe9a8';
+                    lm.forEach((p)=>{ x.beginPath(); x.arc(p.x*c.width, p.y*c.height, 2.6, 0, Math.PI*2); x.fill(); });
+                });
+            })();
+        }
         let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?60:25)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
         // ---------- 手势：比值判定 + EMA 平滑 + 连续帧确认 + 冷却（v17.6.7） ----------
         // 判定逻辑在 gestures.js 里，用「除以手掌长度」的比值，不受手大手小、离远离开影响。
@@ -852,6 +900,7 @@ window.addEventListener('keydown', (e) => {
         let dualStreak = 0, dualCoolAt = -1e9;
         function processGestures(r, nowOverride) {
             const hands = (r && r.landmarks) ? r.landmarks : [];
+            window.__lastHands = hands;
             const nowMs = nowOverride == null ? performance.now() : nowOverride;
             // 两只手：双手比心（两手拇指/食指指尖靠在一起）优先于单手判定
             const dual = hands.length >= 2 && twoHandHeart(hands, gestureAspect());
