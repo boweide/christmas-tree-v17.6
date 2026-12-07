@@ -171,110 +171,154 @@ trunk.position.y = Y0 + 1.2;
 trunk.castShadow = true;
 tree.add(trunk);
 
-const cone = new THREE.Mesh(
-    new THREE.ConeGeometry(R0 * 0.8, H, 64, 24, true),
-    new THREE.MeshStandardMaterial({ color: 0x0c2417, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide, flatShading: true })
+// ---------- 粒子树：所有元素都是面向相机的精灵 ----------
+function makeFoliageTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.translate(64, 116);
+    x.filter = 'blur(0.4px)';
+    x.strokeStyle = '#3b2a1c'; x.lineWidth = 2.6;
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -104); x.stroke();
+    for (let i = 0; i < 110; i++) {
+        const y = -Math.random() * 102;
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        const len = 9 + Math.random() * 26;
+        const ang = dir * (0.45 + Math.random() * 0.95);
+        const ex = Math.sin(ang) * len;
+        const ey = y - Math.cos(ang) * len * 0.8;
+        const hue = 100 + Math.random() * 38;
+        const light = 14 + Math.random() * 26;
+        x.strokeStyle = 'hsl(' + hue + ',' + (42 + Math.random() * 26) + '%,' + light + '%)';
+        x.lineWidth = 1.4 + Math.random() * 1.3;
+        x.beginPath(); x.moveTo(0, y); x.lineTo(ex, ey); x.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+}
+
+function makeBaubleTexture(inner, outer, capColor) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    // 金属盖
+    x.fillStyle = capColor;
+    x.fillRect(52, 8, 24, 16);
+    x.strokeStyle = capColor; x.lineWidth = 3;
+    x.beginPath(); x.arc(64, 8, 9, Math.PI, 0); x.stroke();
+    // 球体
+    const g = x.createRadialGradient(48, 50, 4, 64, 70, 58);
+    g.addColorStop(0, inner);
+    g.addColorStop(0.55, outer);
+    g.addColorStop(1, '#1a0b0d');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(64, 70, 54, 0, Math.PI * 2); x.fill();
+    // 高光
+    x.fillStyle = 'rgba(255,255,255,.85)';
+    x.beginPath(); x.ellipse(46, 48, 9, 6, -0.5, 0, Math.PI * 2); x.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+}
+
+const spriteMat = (tex) => new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: tex }, uOpacity: { value: 1 } },
+    vertexShader: [
+        'attribute float aSize;',
+        'attribute float aRot;',
+        'attribute vec3 aColor;',
+        'varying vec3 vColor;',
+        'varying float vRot;',
+        'void main() {',
+        '  vColor = aColor; vRot = aRot;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = aSize * (420.0 / max(1.0, -mv.z));',
+        '  gl_Position = projectionMatrix * mv;',
+        '}',
+    ].join('\n'),
+    fragmentShader: [
+        'uniform sampler2D uTex;',
+        'uniform float uOpacity;',
+        'varying vec3 vColor;',
+        'varying float vRot;',
+        'void main() {',
+        '  vec2 uv = gl_PointCoord - 0.5;',
+        '  float c = cos(vRot), s = sin(vRot);',
+        '  uv = mat2(c, -s, s, c) * uv + 0.5;',
+        '  vec4 t = texture2D(uTex, uv);',
+        '  if (t.a < 0.03) discard;',
+        '  gl_FragColor = vec4(t.rgb * vColor, t.a * uOpacity);',
+        '}',
+    ].join('\n'),
+    transparent: true,
+    depthWrite: false,
+});
+
+function makePointLayer(texture, count, place, sizeMin, sizeMax, colorPick, opacity) {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const size = new Float32Array(count);
+    const rot = new Float32Array(count);
+    const data = [];
+    for (let i = 0; i < count; i++) {
+        const p = place(i);
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+        const cc = colorPick();
+        col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
+        size[i] = sizeMin + Math.random() * (sizeMax - sizeMin);
+        rot[i] = Math.random() * Math.PI * 2;
+        const sr = 22 + Math.random() * 30, sth = Math.random() * Math.PI * 2, sph = Math.acos(2 * Math.random() - 1);
+        data.push({
+            x: p.x, y: p.y, z: p.z, baseSize: size[i],
+            order: THREE.MathUtils.clamp((p.y - Y0) / H, 0, 1),
+            sx: sr * Math.sin(sph) * Math.cos(sth), sy: sr * Math.cos(sph) * 0.85 + 2, sz: sr * Math.sin(sph) * Math.sin(sth),
+        });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aRot', new THREE.BufferAttribute(rot, 1));
+    const mat = spriteMat(texture);
+    mat.uniforms.uOpacity.value = opacity == null ? 1 : opacity;
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    tree.add(points);
+    return { points, data, geo };
+}
+
+// 针叶层：塞满整个锥体，外圈密、里圈稀
+const foliage = makePointLayer(
+    makeFoliageTexture(),
+    9000,
+    () => {
+        const t = Math.pow(Math.random(), 0.78);
+        const y = Y0 + 0.5 + t * (H - 1.1);
+        const maxR = R0 * (1 - t) * 1.02 + 0.4;
+        const rad = maxR * (0.42 + 0.58 * Math.sqrt(Math.random()));
+        const a = Math.random() * Math.PI * 2;
+        return { x: Math.cos(a) * rad, y: y + (Math.random() - 0.5) * 0.5, z: Math.sin(a) * rad };
+    },
+    1.9, 3.6,
+    () => new THREE.Color().setHSL(0.28 + Math.random() * 0.08, 0.35 + Math.random() * 0.3, 0.28 + Math.random() * 0.22),
+    0.95
 );
-cone.position.y = Y0 + H / 2;
-tree.add(cone);
 
-// ---------- 树枝 + 针叶（替代多面体树簇）----------
-function makeBranchGeometry() {
-    const pos = [], col = [];
-    const cDark = new THREE.Color(0x12301d), cLight = new THREE.Color(0x4f9a63);
-    const L = 3.2;
-
-    // 枝条（细带）
-    const stemSteps = 7;
-    const quad = (a, b, c, d, color) => {
-        pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-        for (let k = 0; k < 6; k++) col.push(color.r, color.g, color.b);
-    };
-    for (let i = 0; i < stemSteps; i++) {
-        const x0 = (i / stemSteps) * L, x1 = ((i + 1) / stemSteps) * L;
-        const w0 = 0.045 * (1 - i / stemSteps) + 0.012;
-        const w1 = 0.045 * (1 - (i + 1) / stemSteps) + 0.012;
-        quad([x0, -w0, 0], [x0, w0, 0], [x1, w1, 0], [x1, -w1, 0], new THREE.Color(0x4a3524));
-    }
-
-    // 针叶
-    const NEEDLES = 120;
-    for (let i = 0; i < NEEDLES; i++) {
-        const t = 0.06 + (i / NEEDLES) * 0.92;
-        const x = t * L;
-        const side = i % 2 ? 1 : -1;
-        const ang = side * (0.7 + Math.random() * 0.6);
-        const len = (1.25 - t * 0.6) * (0.7 + Math.random() * 0.55);
-        const w = 0.05;
-        const tipX = x + Math.cos(ang) * len;
-        const tipZ = Math.sin(ang) * len;
-        const tipY = -0.14 * len;
-        const px = -Math.sin(ang) * w, pz = Math.cos(ang) * w;
-        const c = cDark.clone().lerp(cLight, 0.2 + Math.random() * 0.8);
-        pos.push(x, 0, 0, x + px, 0, pz, tipX + px * 0.22, tipY, tipZ + pz * 0.22);
-        pos.push(x, 0, 0, tipX + px * 0.22, tipY, tipZ + pz * 0.22, tipX - px * 0.22, tipY, tipZ - pz * 0.22);
-        for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
-    }
-
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    return g;
-}
-
-const branchGeo = makeBranchGeometry();
-const branchMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.88, metalness: 0.02 });
-const CLUMPS = 820;
-const clumpMesh = new THREE.InstancedMesh(branchGeo, branchMat, CLUMPS);
-clumpMesh.castShadow = true;
-clumpMesh.receiveShadow = true;
-const dummy = new THREE.Object3D();
-const clumpData = [];
-const _qY = new THREE.Quaternion(), _qZ = new THREE.Quaternion(), _axisY = new THREE.Vector3(0, 1, 0), _axisZ = new THREE.Vector3(0, 0, 1);
-for (let i = 0; i < CLUMPS; i++) {
-    const t = Math.pow(Math.random(), 0.82);
-    const y = Y0 + 0.6 + t * (H - 1.4);
-    const maxR = R0 * (1 - t) * 0.92 + 0.35;
-    const ang = Math.random() * Math.PI * 2;
-    const rad = maxR * (0.72 + Math.random() * 0.3);
-    const s = 0.8 + Math.random() * 0.55;
-    dummy.position.set(Math.cos(ang) * rad, y + (Math.random() - 0.5) * 0.5, Math.sin(ang) * rad);
-    _qY.setFromAxisAngle(_axisY, ang + (Math.random() - 0.5) * 0.6);
-    _qZ.setFromAxisAngle(_axisZ, -(0.25 + Math.random() * 0.45));
-    dummy.quaternion.copy(_qY).multiply(_qZ);
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix();
-    clumpMesh.setMatrixAt(i, dummy.matrix);
-    const sr = 26 + Math.random() * 30, sth = Math.random() * Math.PI * 2, sph = Math.acos(2 * Math.random() - 1);
-    clumpData.push({
-        x: dummy.position.x, y: dummy.position.y, z: dummy.position.z,
-        qx: dummy.quaternion.x, qy: dummy.quaternion.y, qz: dummy.quaternion.z, qw: dummy.quaternion.w,
-        s,
-        sx: sr * Math.sin(sph) * Math.cos(sth), sy: sr * Math.cos(sph) * 0.85 + 2, sz: sr * Math.sin(sph) * Math.sin(sth),
-    });
-}
-tree.add(clumpMesh);
-
-// 底部一圈短枝，遮住裸露的锥面
-const skirtData = [];
-const skirt = new THREE.InstancedMesh(branchGeo, branchMat, 120);
-for (let i = 0; i < 120; i++) {
-    const a = (i / 120) * Math.PI * 2 + Math.random() * 0.12;
-    const rr = R0 * (0.78 + Math.random() * 0.28);
-    const sc = 0.7 + Math.random() * 0.45;
-    dummy.position.set(Math.cos(a) * rr, Y0 + 0.3 + Math.random() * 2.2, Math.sin(a) * rr);
-    _qY.setFromAxisAngle(_axisY, a);
-    _qZ.setFromAxisAngle(_axisZ, -(0.45 + Math.random() * 0.4));
-    dummy.quaternion.copy(_qY).multiply(_qZ);
-    dummy.scale.set(sc, sc, sc);
-    dummy.updateMatrix();
-    skirt.setMatrixAt(i, dummy.matrix);
-    skirtData.push({ x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, qx: dummy.quaternion.x, qy: dummy.quaternion.y, qz: dummy.quaternion.z, qw: dummy.quaternion.w, s: sc });
-}
-skirt.castShadow = true;
-skirt.receiveShadow = true;
-tree.add(skirt);
+// 彩球层：贴在锥体表面
+const baubleColors = [0xc41a2b, 0xe0b74a, 0xd8d2c4, 0x8a1f3d];
+const baublesLayer = makePointLayer(
+    makeBaubleTexture('#ff8e8e', '#b3121f', '#e6c06a'),
+    80,
+    () => {
+        const t = Math.pow(Math.random(), 0.8) * 0.95;
+        const y = Y0 + 1.8 + t * (H - 3);
+        const rad = (R0 * (1 - t) * 0.95 + 0.4) * (0.86 + Math.random() * 0.12);
+        const a = Math.random() * Math.PI * 2;
+        return { x: Math.cos(a) * rad, y, z: Math.sin(a) * rad };
+    },
+    2.6, 4.4,
+    () => new THREE.Color(baubleColors[Math.floor(Math.random() * baubleColors.length)]),
+    1
+);
 
 // 缎带
 const ribbonPts = [];
@@ -858,35 +902,20 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _v = new THREE.Vector3();
 function updateIntro(p, time) {
-    for (let i = 0; i < clumpData.length; i++) {
-        const c = clumpData[i];
-        const order = (c.y - Y0) / H;
-        const k = Math.min(1, Math.max(0.001, (p * 1.55 - order * 0.45) / 0.5));
-        const sc = c.s * k * (1 - spread * 0.15);
-        _q.set(c.qx, c.qy, c.qz, c.qw); _v.set(sc, sc, sc);
-        dummy.matrix.compose(new THREE.Vector3(c.x + (c.sx - c.x) * spread, c.y + (c.sy - c.y) * spread, c.z + (c.sz - c.z) * spread), _q, _v);
-        clumpMesh.setMatrixAt(i, dummy.matrix);
-    }
-    clumpMesh.instanceMatrix.needsUpdate = true;
-    for (let i = 0; i < skirtData.length; i++) {
-        const c = skirtData[i];
-        const k = Math.min(1, Math.max(0.001, (p * 2.2 - 0.1) / 0.5)) * (1 - spread);
-        const sc = c.s * k;
-        _q.set(c.qx, c.qy, c.qz, c.qw); _v.set(sc, sc, sc);
-        dummy.matrix.compose(new THREE.Vector3(c.x, c.y, c.z), _q, _v);
-        skirt.setMatrixAt(i, dummy.matrix);
-    }
-    skirt.instanceMatrix.needsUpdate = true;
-
-    const coneK = Math.min(1, Math.max(0.001, (p * 1.6 - 0.42) / 0.45)) * (1 - spread);
-    cone.scale.set(coneK * 1, coneK * 1, coneK * 1);
-    cone.material.opacity = 1 - spread;
-    cone.material.transparent = spread > 0.01;
-    for (const o of ornamentGroups) {
-        const k = Math.min(1, Math.max(0.001, (p * 1.55 - o.order * 0.45) / 0.5));
-        o.g.scale.setScalar(k);
-        o.g.position.set(o.x + (o.sx - o.x) * spread, o.y + (o.sy - o.y) * spread, o.z + (o.sz - o.z) * spread);
-    }
+    [foliage, baublesLayer].forEach((layer) => {
+        const sizes = layer.geo.attributes.aSize;
+        const pos = layer.geo.attributes.position;
+        for (let i = 0; i < layer.data.length; i++) {
+            const c = layer.data[i];
+            const k = Math.min(1, Math.max(0.001, (p * 1.55 - c.order * 0.45) / 0.5));
+            sizes.array[i] = c.baseSize * k;
+            pos.array[i * 3] = c.x + (c.sx - c.x) * spread;
+            pos.array[i * 3 + 1] = c.y + (c.sy - c.y) * spread;
+            pos.array[i * 3 + 2] = c.z + (c.sz - c.z) * spread;
+        }
+        sizes.needsUpdate = true;
+        pos.needsUpdate = true;
+    });
     for (let i = 0; i < bulbSpecs.length; i++) {
         const b = bulbSpecs[i];
         const on = Math.min(1, Math.max(0, (p * 1.5 - b.order * 0.45) / 0.45));
