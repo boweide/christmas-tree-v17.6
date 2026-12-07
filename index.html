@@ -279,7 +279,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 setTimeout(() => applyTextConfig(EXPORTED_DATA.text.fontKey, EXPORTED_DATA.text.line1, EXPORTED_DATA.text.line2, EXPORTED_DATA.text.size, EXPORTED_DATA.text.color), 100);
             }
 
-            initThree(); setupEnvironment(); setupLights(); createTextures(); createParticles(); createDust(); createSnow(); createPetals(); createFairyLights(); createGifts(); createPlatform(); createConfetti(); createDefaultPhotos(); setupLights(); setupDecor(); setupPostProcessing(); setupEvents(); fitCameraToScene(); animate();
+            initThree(); setupEnvironment(); setupLights(); createTextures(); createParticles(); createDust(); createSnow(); createPetals(); createAurora(); createFairyLights(); createBaubles(); createGifts(); createPlatform(); createWaveRings(); createConfetti(); createDefaultPhotos(); setupLights(); setupDecor(); setupPostProcessing(); setupEvents(); fitCameraToScene(); animate();
             
             const loader = document.getElementById('loader');
             if(loader) { loader.style.opacity = 0; setTimeout(() => loader.remove(), 500); }
@@ -602,12 +602,108 @@ window.addEventListener('keydown', (e) => {
         }
 
 
+
+        // ===== 极光背景（参考图里的绿色极光帘）=====
+        let auroraMesh = null, auroraMat = null;
+        function createAurora() {
+            const geo = new THREE.SphereGeometry(260, 48, 32);
+            auroraMat = new THREE.ShaderMaterial({
+                side: THREE.BackSide, depthWrite: false, fog: false,
+                uniforms: { uTime: { value: 0 }, uColorA: { value: new THREE.Color(0x07241d) }, uColorB: { value: new THREE.Color(0x35e0a4) } },
+                vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+                fragmentShader: [
+                    'varying vec3 vDir;',
+                    'uniform float uTime;',
+                    'uniform vec3 uColorA;',
+                    'uniform vec3 uColorB;',
+                    'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }',
+                    'float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
+                    '  float a=hash(i), b=hash(i+vec2(1.0,0.0)), c=hash(i+vec2(0.0,1.0)), d=hash(i+vec2(1.0,1.0));',
+                    '  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }',
+                    'float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=0.5; } return v; }',
+                    'void main(){',
+                    '  vec3 d=normalize(vDir);',
+                    '  float h=d.y;',
+                    '  float az=atan(d.z, d.x);',
+                    '  float t=uTime*0.035;',
+                    '  float n=fbm(vec2(az*1.7 + t, h*2.6 - t*0.7));',
+                    '  float streak=pow(smoothstep(0.42, 0.92, n), 1.8);',
+                    '  float sway=0.5 + 0.5 * sin(az * 6.0 + uTime * 0.07 + n * 6.5);',
+                    '  float mask=smoothstep(-0.18, 0.08, h) * (1.0 - smoothstep(0.3, 0.72, h));',
+                    '  vec3 col=mix(uColorA, uColorB, streak) * streak * mask * sway * 1.35;',
+                    '  vec3 base=vec3(0.004,0.008,0.014) + vec3(0.01,0.03,0.045)*smoothstep(-0.2,0.6,h);',
+                    '  gl_FragColor=vec4(base + col, 1.0);',
+                    '}',
+                ].join('\n'),
+            });
+            auroraMesh = new THREE.Mesh(geo, auroraMat);
+            auroraMesh.frustumCulled = false;
+            scene.add(auroraMesh);
+        }
+
         // ===== 从 3D 版搬过来的：彩灯串 / 礼盒 / 地台 / 撒花 =====
         let fairyBulbs = null, giftGroup = null, platformMesh = null, confettiMesh = null;
         const fairySpecs = [], confettiData = [];
         const FAIRY_COLORS = [0xfff3c4, 0xffd166, 0xff6b6b, 0x9fe8c0];
         const _fairyColor = new THREE.Color();
         const _confColor = new THREE.Color();
+
+
+        // ===== 树上的圣诞球挂饰（参考图：红/金球 + 金属盖）=====
+        let baubleGroup = null;
+
+        // ===== 圆形相框的花纹外环 =====
+        let ornateRingTex = null;
+        function getOrnateRingTexture() {
+            if (ornateRingTex) return ornateRingTex;
+            const c = document.createElement('canvas'); c.width = c.height = 512;
+            const x = c.getContext('2d');
+            x.translate(256, 256);
+            x.strokeStyle = '#e8c56a';
+            x.lineWidth = 9; x.beginPath(); x.arc(0, 0, 232, 0, Math.PI * 2); x.stroke();
+            x.lineWidth = 3.5; x.beginPath(); x.arc(0, 0, 214, 0, Math.PI * 2); x.stroke();
+            x.fillStyle = '#f3d987';
+            for (let i = 0; i < 56; i++) {
+                const a = (i / 56) * Math.PI * 2;
+                x.beginPath(); x.arc(Math.cos(a) * 224, Math.sin(a) * 224, i % 4 === 0 ? 6.5 : 3, 0, Math.PI * 2); x.fill();
+            }
+            x.fillStyle = '#d9b25a';
+            for (let i = 0; i < 16; i++) {
+                const a = (i / 16) * Math.PI * 2;
+                x.save(); x.rotate(a); x.translate(0, -242);
+                x.beginPath(); x.ellipse(0, 0, 5.5, 13, 0, 0, Math.PI * 2); x.fill();
+                x.restore();
+            }
+            ornateRingTex = new THREE.CanvasTexture(c);
+            ornateRingTex.anisotropy = 4;
+            return ornateRingTex;
+        }
+
+        function createBaubles() {
+            baubleGroup = new THREE.Group();
+            const redMat = new THREE.MeshPhysicalMaterial({ color: 0xb3121f, metalness: 0.45, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
+            const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xd9a53a, metalness: 1, roughness: 0.16, envMapIntensity: 2.0 });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0xd9b25a, metalness: 1, roughness: 0.3 });
+            const R0 = CONFIG.particles.treeRadius, H = CONFIG.particles.treeHeight, Y0 = -H / 2;
+            const N = IS_MOBILE ? 14 : 24;
+            for (let i = 0; i < N; i++) {
+                const t = Math.pow(Math.random(), 0.75) * 0.92;
+                const r = (R0 * (1 - t) * 0.95 + 0.5) * 0.95;
+                const a = Math.random() * Math.PI * 2;
+                const rad = 0.34 + Math.random() * 0.34;
+                const isRed = Math.random() < 0.55;
+                const g = new THREE.Group();
+                const ball = new THREE.Mesh(new THREE.SphereGeometry(rad, 20, 16), isRed ? redMat : goldMat);
+                g.add(ball);
+                const cap = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.22, rad * 0.22, rad * 0.26, 8), capMat);
+                cap.position.y = rad + rad * 0.1;
+                g.add(cap);
+                g.position.set(Math.cos(a) * r, Y0 + 1.6 + t * (H - 3), Math.sin(a) * r);
+                g.rotation.y = Math.random() * Math.PI;
+                baubleGroup.add(g);
+            }
+            mainGroup.add(baubleGroup);
+        }
 
         function createFairyLights() {
             const R0 = CONFIG.particles.treeRadius, H = CONFIG.particles.treeHeight, Y0 = -H / 2;
@@ -652,6 +748,22 @@ window.addEventListener('keydown', (e) => {
             disc.position.y = -12.6; mainGroup.add(disc); platformMesh = disc;
             const inner = new THREE.Mesh(new THREE.CircleGeometry(9.0, 64), new THREE.MeshStandardMaterial({ color: 0x120a04, metalness: 0.9, roughness: 0.35 }));
             inner.rotation.x = -Math.PI / 2; inner.position.y = -12.29; mainGroup.add(inner);
+        }
+
+
+        // ===== 地台向外扩散的光圈 =====
+        const waveRings = [];
+        function createWaveRings() {
+            for (let i = 0; i < 4; i++) {
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(0.965, 1.0, 96),
+                    new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+                );
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.y = -12.38;
+                scene.add(ring);
+                waveRings.push({ mesh: ring, phase: i / 4 });
+            }
         }
 
         function createConfetti() {
@@ -745,7 +857,7 @@ window.addEventListener('keydown', (e) => {
         }
         function addPhotoToScene(t,id,imgObj){
             const aspect=imgObj.width/imgObj.height; let w=1.2,h=1.2; if(aspect>1)h=w/aspect; else w=h*aspect;
-            const R=Math.min(w,h)/2; const fg=new THREE.RingGeometry(R,R+0.16,64); const fm=new THREE.MeshStandardMaterial({color:0xbfa06a,metalness:0.35,roughness:0.6,envMapIntensity:0.35,toneMapped:true,side:THREE.DoubleSide}); const f=new THREE.Mesh(fg,fm); const pg=new THREE.CircleGeometry(R-0.02,64); const pm=new THREE.MeshBasicMaterial({map:t,toneMapped:false}); pm.color.setRGB(0.85,0.85,0.85); const p=new THREE.Mesh(pg,pm); p.position.z=0.04; const g=new THREE.Group(); g.add(f); g.add(p); const s=0.8; g.scale.set(s,s,s); photoMeshGroup.add(g); const pt=new Particle(g,'PHOTO',false); pt.photoId=id; pt.texture=t; particleSystem.push(pt);
+            const R=Math.min(w,h)/2; const ornate=new THREE.Mesh(new THREE.PlaneGeometry(R*2.9,R*2.9), new THREE.MeshBasicMaterial({map:getOrnateRingTexture(),transparent:true,depthWrite:false})); ornate.position.z=-0.02; const fm=new THREE.MeshStandardMaterial({color:0xbfa06a,metalness:0.35,roughness:0.6,envMapIntensity:0.35,toneMapped:true,side:THREE.DoubleSide}); const f=ornate; const pg=new THREE.CircleGeometry(R-0.02,64); const pm=new THREE.MeshBasicMaterial({map:t,toneMapped:false}); pm.color.setRGB(0.85,0.85,0.85); const p=new THREE.Mesh(pg,pm); p.position.z=0.04; const g=new THREE.Group(); g.add(f); g.add(p); const s=0.8; g.scale.set(s,s,s); photoMeshGroup.add(g); const pt=new Particle(g,'PHOTO',false); pt.photoId=id; pt.texture=t; particleSystem.push(pt);
         }
         window.applyParticleSettings=()=>{const ph=particleSystem.filter(p=>p.type==='PHOTO');const tr=[];mainGroup.children.forEach(c=>{if(c!==photoMeshGroup)tr.push(c)});tr.forEach(c=>mainGroup.remove(c));particleSystem=[...ph];CONFIG.particles.count=parseInt(document.getElementById('slider-tree').value);CONFIG.particles.dustCount=parseInt(document.getElementById('slider-dust').value);createParticles();createDust();createSnow();};
 
@@ -1193,6 +1305,18 @@ window.addEventListener('keydown', (e) => {
                 }
             }
             updateConfetti(dt);
+
+            if (auroraMat) auroraMat.uniforms.uTime.value = et;
+            if (auroraMesh) auroraMesh.position.copy(camera.position);
+
+            if (baubleGroup) baubleGroup.visible = STATE.shape === 'TREE' && STATE.mode === 'TREE';
+
+            for (const w of waveRings) {
+                const t01 = ((et * 0.28) + w.phase) % 1;
+                const sc = 8.7 + t01 * 13;
+                w.mesh.scale.set(sc, sc, sc);
+                w.mesh.material.opacity = (1 - t01) * 0.16 * (t01 > 0.06 ? 1 : t01 / 0.06);
+            }
 
             // Updated Rotation Logic
 if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.rotationSpeed*2.0;STATE.rotation.x+=manualRotateState.x*s*dt;STATE.rotation.y+=manualRotateState.y*s*dt;}
