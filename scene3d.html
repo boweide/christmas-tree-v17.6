@@ -341,7 +341,7 @@ const baublesLayer = makePointLayer(
     1
 );
 
-// 缎带
+// 螺旋流光带（底带 + 向上流动的亮段）
 const ribbonPts = [];
 for (let i = 0; i <= 220; i++) {
     const t = i / 220;
@@ -349,13 +349,29 @@ for (let i = 0; i <= 220; i++) {
     const r = R0 * (1 - t) * 1.02 + 0.55;
     ribbonPts.push(new THREE.Vector3(Math.cos(ang) * r, Y0 + 2.4 + t * (H - 3.2), Math.sin(ang) * r));
 }
-const ribbonMaterial = new THREE.MeshStandardMaterial({ color: 0xf0c25a, metalness: 1, roughness: 0.22, envMapIntensity: 1.6, transparent: true });
-const ribbon = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribbonPts), 420, 0.115, 8, false),
-    ribbonMaterial
-);
-ribbon.castShadow = true;
+const ribbonCurve = new THREE.CatmullRomCurve3(ribbonPts);
+const ribbonGeo = new THREE.TubeGeometry(ribbonCurve, 600, 0.12, 8, false);
+
+const ribbonMaterial = new THREE.MeshBasicMaterial({ color: 0x8a6a2f, transparent: true, opacity: 0.55, depthWrite: false });
+const ribbon = new THREE.Mesh(ribbonGeo, ribbonMaterial);
 tree.add(ribbon);
+
+const flowCanvas = document.createElement('canvas'); flowCanvas.width = 256; flowCanvas.height = 8;
+const fcx = flowCanvas.getContext('2d');
+const fg = fcx.createLinearGradient(0, 0, 256, 0);
+fg.addColorStop(0, 'rgba(255,214,130,0)');
+fg.addColorStop(0.4, 'rgba(255,220,140,0.22)');
+fg.addColorStop(0.5, 'rgba(255,250,220,1)');
+fg.addColorStop(0.6, 'rgba(255,220,140,0.22)');
+fg.addColorStop(1, 'rgba(255,214,130,0)');
+fcx.fillStyle = fg; fcx.fillRect(0, 0, 256, 8);
+const flowTex = new THREE.CanvasTexture(flowCanvas);
+flowTex.wrapS = THREE.RepeatWrapping;
+flowTex.repeat.set(4, 1);
+flowTex.needsUpdate = true;
+const flowMat = new THREE.MeshBasicMaterial({ map: flowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffe3ab });
+const flow = new THREE.Mesh(ribbonGeo, flowMat);
+tree.add(flow);
 
 // 挂饰
 const chromeMat = new THREE.MeshPhysicalMaterial({ color: 0xbfe6ff, metalness: 1, roughness: 0.04, envMapIntensity: 2.4, clearcoat: 1, clearcoatRoughness: 0.03, iridescence: 0.3, iridescenceIOR: 1.4 });
@@ -968,7 +984,8 @@ function animate() {
     controls.update();
 
     spread += (spreadTarget - spread) * Math.min(1, dt * 5.0);
-    if (ribbonMaterial) ribbonMaterial.opacity = 1 - spread;
+    if (ribbonMaterial) { ribbonMaterial.opacity = 0.55 * (1 - spread); flowMat.opacity = 1 - spread; }
+    if (flowTex) flowTex.offset.x -= dt * 0.4;
     const p = Math.min(1, (t - introStart) / INTRO_DUR);
     updateIntro(p, t);
     updateConfetti(dt);
