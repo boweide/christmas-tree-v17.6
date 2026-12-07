@@ -434,6 +434,49 @@ for (let i = 0; i < starCount; i++) {
 starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
 scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xcfe0ff, size: 1.7, map: dotTex, transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: false })));
 
+
+// ---------- 极光背景 ----------
+let auroraMat = null, auroraMesh = null;
+function createAurora() {
+    auroraMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, fog: false,
+        uniforms: {
+            uTime: { value: 0 },
+            uColorA: { value: new THREE.Color(0x06231b) },
+            uColorB: { value: new THREE.Color(0x2fd8a0) },
+        },
+        vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: [
+            'varying vec3 vDir;',
+            'uniform float uTime;',
+            'uniform vec3 uColorA;',
+            'uniform vec3 uColorB;',
+            'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }',
+            'float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
+            '  float a=hash(i), b=hash(i+vec2(1.0,0.0)), c=hash(i+vec2(0.0,1.0)), d=hash(i+vec2(1.0,1.0));',
+            '  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }',
+            'float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=0.5; } return v; }',
+            'void main(){',
+            '  vec3 d = normalize(vDir);',
+            '  float h = d.y;',
+            '  float az = atan(d.z, d.x);',
+            '  float t = uTime * 0.03;',
+            '  float n = fbm(vec2(az * 1.6 + t, h * 2.4 - t * 0.6));',
+            '  float streak = pow(smoothstep(0.45, 0.92, n), 1.8);',
+            '  float sway = 0.5 + 0.5 * sin(az * 6.0 + uTime * 0.06 + n * 6.5);',
+            '  float mask = smoothstep(-0.2, 0.05, h) * (1.0 - smoothstep(0.28, 0.62, h));',
+            '  vec3 col = mix(uColorA, uColorB, streak) * streak * mask * sway * 1.15;',
+            '  vec3 base = vec3(0.004,0.008,0.014);',
+            '  gl_FragColor = vec4(base + col, 1.0);',
+            '}',
+        ].join('\n'),
+    });
+    auroraMesh = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 32), auroraMat);
+    auroraMesh.frustumCulled = false;
+    scene.add(auroraMesh);
+}
+createAurora();
+
 // ---------- 飘雪 ----------
 const snowCount = 700;
 const snowGeo = new THREE.BufferGeometry();
@@ -771,6 +814,8 @@ function animate() {
     updateIntro(p, t);
     updateConfetti(dt);
 
+    if (auroraMat) auroraMat.uniforms.uTime.value = t;
+    if (auroraMesh) auroraMesh.position.copy(camera.position);
     star.rotation.y += dt * 0.6;
     ribbon.rotation.y += dt * 0.02;
     rings.forEach((r, i) => { r.rotation.z += (i % 2 ? -1 : 1) * dt * 0.12; });
