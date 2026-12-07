@@ -24,10 +24,13 @@
     #panel .row .ui-btn { flex: 1; text-align: center; }
     #vol { width: 100%; accent-color: #d4af37; }
     #panel .label { font-size: 10px; letter-spacing: .16em; color: rgba(212,175,55,.75); }
-    #cam-preview { position: absolute; right: 18px; bottom: 18px; z-index: 6; width: 168px; height: 126px; border-radius: 10px; border: 1px solid rgba(212,175,55,.35); background: #050505; overflow: hidden; display: none; }
-    #cam-canvas { width: 100%; height: 100%; display: block; }
-    #cam-badge { position: absolute; left: 5px; bottom: 5px; font-size: 10px; color: #ffe9a8; background: rgba(0,0,0,.55); padding: 1px 6px; border-radius: 4px; }
-    #gesture-state { font-size: 10px; color: rgba(212,175,55,.85); letter-spacing: .08em; min-height: 14px; }
+    #gesture-hud { position: absolute; right: 18px; bottom: 18px; z-index: 7; width: 210px; padding: 10px; border-radius: 14px; background: rgba(10,10,16,.82); border: 1px solid rgba(212,175,55,.3); backdrop-filter: blur(10px); display: none; }
+    #gesture-hud .hud-title { font-size: 11px; letter-spacing: .18em; color: rgba(212,175,55,.9); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    #gesture-name { color: #ffe9a8; }
+    #cam-canvas { width: 100%; height: 150px; display: block; border-radius: 8px; background: #050505; }
+    #gesture-tip { margin-top: 6px; font-size: 10px; line-height: 1.6; color: rgba(255,230,168,.6); letter-spacing: .04em; }
+    #blessing { position: absolute; left: 50%; top: 58%; transform: translate(-50%, 0) scale(.96); z-index: 6; font-family: 'Cinzel', 'Songti SC', serif; font-size: clamp(20px, 2.6vw, 34px); letter-spacing: .22em; color: #ffe9b8; text-shadow: 0 0 26px rgba(255,190,90,.6), 0 6px 24px rgba(0,0,0,.85); opacity: 0; transition: opacity .8s ease, transform .8s ease; pointer-events: none; white-space: nowrap; }
+    #blessing.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
     @media (max-width: 820px) { #mobile-tip { display: block; } #hint { font-size: 11px; } #panel { width: 170px; } }
 </style>
 <script type="importmap">
@@ -55,10 +58,11 @@
         <button class="ui-btn" id="cam-btn">✋ 开启手势</button>
     </div>
     <div class="row"><button class="ui-btn" id="glass-btn" style="flex:1;">🔮 玻璃折射：关</button></div>
-    <div id="gesture-state">—</div>
+
 </div>
-<div id="cam-preview"><canvas id="cam-canvas" width="336" height="252"></canvas><div id="cam-badge">寻找手…</div></div>
-<div id="hint">拖动旋转 · 滚轮缩放 · 双击自动旋转 · 点星星撒花</div>
+<div id="gesture-hud"><div class="hud-title"><span>手势识别</span><span id="gesture-name">未检测</span></div><canvas id="cam-canvas" width="336" height="252"></canvas><div id="gesture-tip">张手=散开 · 握拳=聚合 · 比心=祝福 · OK=心里话 · 点赞=撒花</div></div>
+<div id="blessing"></div>
+<div id="hint">拖动旋转 · 滚轮缩放 · 双击自动旋转 · 点星星撒花 · 手势：张手散开 / 握拳聚合</div>
 <audio id="bgm" loop></audio>
 <input type="file" id="music-file" accept="audio/*" style="display:none">
 <div id="loader">正在点亮…</div>
@@ -202,7 +206,9 @@ for (let i = 0; i < CLUMPS; i++) {
     dummy.scale.set(s, s * 0.85, s);
     dummy.updateMatrix();
     clumpMesh.setMatrixAt(i, dummy.matrix);
-    clumpData.push({ x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, rx: dummy.rotation.x, ry: dummy.rotation.y, rz: dummy.rotation.z, s });
+    const sr = 26 + Math.random() * 30, sth = Math.random() * Math.PI * 2, sph = Math.acos(2 * Math.random() - 1);
+    clumpData.push({ x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, rx: dummy.rotation.x, ry: dummy.rotation.y, rz: dummy.rotation.z, s,
+        sx: sr * Math.sin(sph) * Math.cos(sth), sy: sr * Math.cos(sph) * 0.85 + 2, sz: sr * Math.sin(sph) * Math.sin(sth) });
 }
 clumpMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CLUMPS * 3), 3);
 const c1 = new THREE.Color(0x1b4a30), c2 = new THREE.Color(0x2f6d43);
@@ -234,9 +240,10 @@ for (let i = 0; i <= 220; i++) {
     const r = R0 * (1 - t) * 1.02 + 0.55;
     ribbonPts.push(new THREE.Vector3(Math.cos(ang) * r, Y0 + 2.4 + t * (H - 3.2), Math.sin(ang) * r));
 }
+const ribbonMaterial = new THREE.MeshStandardMaterial({ color: 0xf0c25a, metalness: 1, roughness: 0.22, envMapIntensity: 1.6, transparent: true });
 const ribbon = new THREE.Mesh(
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribbonPts), 420, 0.115, 8, false),
-    new THREE.MeshStandardMaterial({ color: 0xf0c25a, metalness: 1, roughness: 0.22, envMapIntensity: 1.6 })
+    ribbonMaterial
 );
 ribbon.castShadow = true;
 tree.add(ribbon);
@@ -258,7 +265,8 @@ function addOrnament(kind, radius, x, y, z) {
     g.add(cap);
     g.position.set(x, y, z);
     tree.add(g);
-    ornamentGroups.push({ g, order: (y - Y0) / H });
+    ornamentGroups.push({ g, order: (y - Y0) / H, x, y, z,
+        sx: x * (2.4 + Math.random()), sy: y + (Math.random() - 0.3) * 14, sz: z * (2.4 + Math.random()) });
     return g;
 }
 for (let i = 0; i < 26; i++) {
@@ -548,12 +556,26 @@ document.getElementById('play-btn').addEventListener('click', () => {
 document.getElementById('vol').addEventListener('input', (e) => { bgm.volume = Number(e.target.value) / 100; });
 bgm.volume = 0.55;
 
+// ---------- 祝福语 ----------
+const BLESSINGS = ['愿你今年被温柔以待', '有人陪你看雪，也有人陪你吃火锅', '所有的期待都如约而至', '圣诞快乐，岁岁平安', '愿你想见的人，正在赶来'];
+let blessingIdx = -1, blessingTimer = null;
+const blessingEl = document.getElementById('blessing');
+function showBlessing(text) {
+    blessingEl.textContent = text || BLESSINGS[(blessingIdx = (blessingIdx + 1) % BLESSINGS.length)];
+    blessingEl.style.opacity = '1';
+    blessingEl.style.transform = 'translate(-50%, 0) scale(1)';
+    if (blessingTimer) clearTimeout(blessingTimer);
+    blessingTimer = setTimeout(() => {
+        blessingEl.style.opacity = '0';
+        blessingEl.style.transform = 'translate(-50%, 0) scale(.96)';
+    }, 3600);
+}
+
 // ---------- 手势 ----------
 const GESTURE_LABEL = { NONE: '· 等待手势', PINCH: '🤏 捏合', OPEN: '🖐 张开', FIST: '✊ 握拳', HEART: '🫰 比心', THUMB: '👍 点赞' };
-const camPreview = document.getElementById('cam-preview');
+const gestureHud = document.getElementById('gesture-hud');
 const camCanvas = document.getElementById('cam-canvas');
-const camBadge = document.getElementById('cam-badge');
-const gestureState = document.getElementById('gesture-state');
+const gestureName = document.getElementById('gesture-name');
 let camOn = false, camStream = null, handLandmarker = null, videoEl = null, gestureEngine = null, lastDetect = 0;
 
 const VISION_SRC = ['./vendor/mediapipe/vision_bundle.mjs'];
@@ -583,13 +605,13 @@ async function startGestures() {
             runningMode: 'VIDEO', numHands: 1,
         }));
         gestureEngine = new GestureEngine('normal');
-        camPreview.style.display = 'block';
+        gestureHud.style.display = 'block';
         document.getElementById('cam-btn').textContent = '🫰 手势运行中';
         detectLoop();
     } catch (e) {
         console.warn('gesture failed', e);
         document.getElementById('cam-btn').textContent = '✋ 手势失败，点重试';
-        gestureState.textContent = '摄像头/模型不可用';
+        gestureName.textContent = '不可用';
         camOn = false;
     }
 }
@@ -615,6 +637,7 @@ function drawSkeleton(lm) {
     lm.forEach((p) => { camCtx.beginPath(); camCtx.arc(p.x * camCanvas.width, p.y * camCanvas.height, 3.2, 0, Math.PI * 2); camCtx.fill(); });
 }
 
+let lastHandX = 0, lastSwipe = 0;
 const _camDir = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
@@ -630,8 +653,7 @@ function detectLoop() {
             drawSkeleton(lm);
             const aspect = (videoEl.videoWidth && videoEl.videoHeight) ? videoEl.videoWidth / videoEl.videoHeight : 4 / 3;
             const out = gestureEngine.update(lm, now, aspect);
-            camBadge.textContent = GESTURE_LABEL[out.gesture] || '寻找手…';
-            gestureState.textContent = out.hand ? (GESTURE_LABEL[out.gesture] || '识别中') : '未检测到手';
+            gestureName.textContent = out.hand ? (GESTURE_LABEL[out.gesture] || '识别中') : '未检测到手';
 
             if (out.metrics) {
                 // 手掌左右移动 → 旋转
@@ -647,10 +669,19 @@ function detectLoop() {
                 // 手掌左右/上下移动的位移控制已够用，避免过度响应
             }
 
-            if (out.action === 'tree') zoomBy(-6);       // 握拳 → 拉近
-            else if (out.action === 'scatter') zoomBy(7); // 张开 → 拉远
-            else if (out.action === 'heart') burstConfetti(new THREE.Vector3(0, 2, 6), 0xff9ec2);
-            else if (out.action === 'thumb') { burstConfetti(new THREE.Vector3(0, Y0 + H + 1.5, 0), 0xffd166); starLight.intensity = 400; setTimeout(() => { starLight.intensity = 160; }, 300); }
+            // 和视频一致：张手散开 / 握拳聚合 / 比心祝福 / OK 心里话 / 点赞撒花
+            if (out.action === 'tree') { spreadTarget = 0; }                 // 握拳 → 聚合成树
+            else if (out.action === 'scatter') { spreadTarget = 1; }         // 张手 → 散成星尘
+            else if (out.action === 'heart') { burstConfetti(new THREE.Vector3(0, 2, 6), 0xff9ec2); showBlessing(); }
+            else if (out.action === 'thumb') { burstConfetti(new THREE.Vector3(0, Y0 + H + 1.5, 0), 0xffd166); starLight.intensity = 400; setTimeout(() => { starLight.intensity = 160; }, 300); showBlessing(); }
+            else if (out.action === 'grab') { showBlessing(); }              // 拇指+食指的 OK → 弹一句心里话
+
+            // 手掌快速横扫 → 换一句祝福
+            if (out.metrics) {
+                const dx2 = out.metrics.cx;
+                if (Math.abs(dx2 - lastHandX) > 0.55 && now - lastSwipe > 900) { lastSwipe = now; showBlessing(); }
+                lastHandX = dx2;
+            }
         } catch (e) { /* 单帧失败忽略 */ }
     }
     requestAnimationFrame(detectLoop);
@@ -670,6 +701,7 @@ document.getElementById('glass-btn').addEventListener('click', () => applyGlass(
 const clock = new THREE.Clock();
 let introStart = 0;
 const INTRO_DUR = 2.6;
+let spread = 0, spreadTarget = 0;
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _v = new THREE.Vector3();
@@ -678,15 +710,15 @@ function updateIntro(p, time) {
         const c = clumpData[i];
         const order = (c.y - Y0) / H;
         const k = Math.min(1, Math.max(0.001, (p * 1.55 - order * 0.45) / 0.5));
-        const sc = c.s * k;
+        const sc = c.s * k * (1 - spread * 0.15);
         _e.set(c.rx, c.ry, c.rz); _q.setFromEuler(_e); _v.set(sc, sc, sc);
-        dummy.matrix.compose(new THREE.Vector3(c.x, c.y, c.z), _q, _v);
+        dummy.matrix.compose(new THREE.Vector3(c.x + (c.sx - c.x) * spread, c.y + (c.sy - c.y) * spread, c.z + (c.sz - c.z) * spread), _q, _v);
         clumpMesh.setMatrixAt(i, dummy.matrix);
     }
     clumpMesh.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < skirtData.length; i++) {
         const c = skirtData[i];
-        const k = Math.min(1, Math.max(0.001, (p * 2.2 - 0.1) / 0.5));
+        const k = Math.min(1, Math.max(0.001, (p * 2.2 - 0.1) / 0.5)) * (1 - spread);
         const sc = c.s * k;
         _e.set(c.rx, c.ry, c.rz); _q.setFromEuler(_e); _v.set(sc, sc * 0.8, sc);
         dummy.matrix.compose(new THREE.Vector3(c.x, c.y, c.z), _q, _v);
@@ -694,17 +726,20 @@ function updateIntro(p, time) {
     }
     skirt.instanceMatrix.needsUpdate = true;
 
-    const coneK = Math.min(1, Math.max(0.001, (p * 1.6 - 0.42) / 0.45));
-    cone.scale.set(coneK, coneK, coneK);
+    const coneK = Math.min(1, Math.max(0.001, (p * 1.6 - 0.42) / 0.45)) * (1 - spread);
+    cone.scale.set(coneK * 1, coneK * 1, coneK * 1);
+    cone.material.opacity = 1 - spread;
+    cone.material.transparent = spread > 0.01;
     for (const o of ornamentGroups) {
         const k = Math.min(1, Math.max(0.001, (p * 1.55 - o.order * 0.45) / 0.5));
         o.g.scale.setScalar(k);
+        o.g.position.set(o.x + (o.sx - o.x) * spread, o.y + (o.sy - o.y) * spread, o.z + (o.sz - o.z) * spread);
     }
     for (let i = 0; i < bulbSpecs.length; i++) {
         const b = bulbSpecs[i];
         const on = Math.min(1, Math.max(0, (p * 1.5 - b.order * 0.45) / 0.45));
         const tw = 0.72 + 0.28 * Math.sin(time * 3.2 + b.phase);
-        tmpColor.copy(bulbBase[i]).multiplyScalar(on * tw * 1.75);
+        tmpColor.copy(bulbBase[i]).multiplyScalar(on * tw * 1.75 * (1 - spread));
         bulbs.setColorAt(i, tmpColor);
     }
     bulbs.instanceColor.needsUpdate = true;
@@ -730,6 +765,8 @@ function animate() {
     const t = clock.getElapsedTime();
     controls.update();
 
+    spread += (spreadTarget - spread) * Math.min(1, dt * 5.0);
+    if (ribbonMaterial) ribbonMaterial.opacity = 1 - spread;
     const p = Math.min(1, (t - introStart) / INTRO_DUR);
     updateIntro(p, t);
     updateConfetti(dt);
@@ -766,6 +803,9 @@ setTimeout(() => {
 window.__scene = scene;
 window.__camera = camera;
 window.__burst = burstConfetti;
+window.__spread = (v) => { spreadTarget = v; };
+window.__bless = showBlessing;
+window.__hud = () => ({ hud: !!document.getElementById("gesture-hud"), blessing: !!document.getElementById("blessing") });
 </script>
 </body>
 </html>
