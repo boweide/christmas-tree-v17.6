@@ -165,6 +165,21 @@ for (let i = 0; i < 3; i++) {
     rings.push(ring);
 }
 
+
+// 向外扩散的光圈（水波一样一圈圈推出去）
+const waveRings = [];
+const waveRingGeo = new THREE.RingGeometry(0.965, 1.0, 128);
+for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(waveRingGeo, new THREE.MeshBasicMaterial({
+        color: 0xffcf7a, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = -12.33;
+    scene.add(m);
+    waveRings.push({ mesh: m, phase: i / 5 });
+}
+
 // ---------- 树 ----------
 const tree = new THREE.Group();
 scene.add(tree);
@@ -819,6 +834,12 @@ function animate() {
     star.rotation.y += dt * 0.6;
     ribbon.rotation.y += dt * 0.02;
     rings.forEach((r, i) => { r.rotation.z += (i % 2 ? -1 : 1) * dt * 0.12; });
+    for (const w of waveRings) {
+        const k = ((t * 0.22) + w.phase) % 1;
+        const sc = 11.5 + k * 15;
+        w.mesh.scale.set(sc, sc, sc);
+        w.mesh.material.opacity = (1 - k) * 0.38 * Math.min(1, k / 0.08);
+    }
     bigBall.rotation.y += dt * 0.12;
 
     const sp = snowGeo.attributes.position.array;
