@@ -172,56 +172,108 @@ trunk.castShadow = true;
 tree.add(trunk);
 
 const cone = new THREE.Mesh(
-    new THREE.ConeGeometry(R0, H, 64, 24, true),
-    new THREE.MeshStandardMaterial({ color: 0x143a26, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide, flatShading: true })
+    new THREE.ConeGeometry(R0 * 0.8, H, 64, 24, true),
+    new THREE.MeshStandardMaterial({ color: 0x0c2417, roughness: 0.95, metalness: 0.02, side: THREE.DoubleSide, flatShading: true })
 );
 cone.position.y = Y0 + H / 2;
 tree.add(cone);
 
-const clumpGeo = new THREE.IcosahedronGeometry(1, 0);
-const clumpMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.04, flatShading: true });
-const CLUMPS = 900;
-const clumpMesh = new THREE.InstancedMesh(clumpGeo, clumpMat, CLUMPS);
+// ---------- 树枝 + 针叶（替代多面体树簇）----------
+function makeBranchGeometry() {
+    const pos = [], col = [];
+    const cDark = new THREE.Color(0x12301d), cLight = new THREE.Color(0x4f9a63);
+    const L = 3.2;
+
+    // 枝条（细带）
+    const stemSteps = 7;
+    const quad = (a, b, c, d, color) => {
+        pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+        for (let k = 0; k < 6; k++) col.push(color.r, color.g, color.b);
+    };
+    for (let i = 0; i < stemSteps; i++) {
+        const x0 = (i / stemSteps) * L, x1 = ((i + 1) / stemSteps) * L;
+        const w0 = 0.045 * (1 - i / stemSteps) + 0.012;
+        const w1 = 0.045 * (1 - (i + 1) / stemSteps) + 0.012;
+        quad([x0, -w0, 0], [x0, w0, 0], [x1, w1, 0], [x1, -w1, 0], new THREE.Color(0x4a3524));
+    }
+
+    // 针叶
+    const NEEDLES = 120;
+    for (let i = 0; i < NEEDLES; i++) {
+        const t = 0.06 + (i / NEEDLES) * 0.92;
+        const x = t * L;
+        const side = i % 2 ? 1 : -1;
+        const ang = side * (0.7 + Math.random() * 0.6);
+        const len = (1.25 - t * 0.6) * (0.7 + Math.random() * 0.55);
+        const w = 0.05;
+        const tipX = x + Math.cos(ang) * len;
+        const tipZ = Math.sin(ang) * len;
+        const tipY = -0.14 * len;
+        const px = -Math.sin(ang) * w, pz = Math.cos(ang) * w;
+        const c = cDark.clone().lerp(cLight, 0.2 + Math.random() * 0.8);
+        pos.push(x, 0, 0, x + px, 0, pz, tipX + px * 0.22, tipY, tipZ + pz * 0.22);
+        pos.push(x, 0, 0, tipX + px * 0.22, tipY, tipZ + pz * 0.22, tipX - px * 0.22, tipY, tipZ - pz * 0.22);
+        for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
+    }
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+}
+
+const branchGeo = makeBranchGeometry();
+const branchMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.88, metalness: 0.02 });
+const CLUMPS = 820;
+const clumpMesh = new THREE.InstancedMesh(branchGeo, branchMat, CLUMPS);
 clumpMesh.castShadow = true;
 clumpMesh.receiveShadow = true;
 const dummy = new THREE.Object3D();
 const clumpData = [];
+const _qY = new THREE.Quaternion(), _qZ = new THREE.Quaternion(), _axisY = new THREE.Vector3(0, 1, 0), _axisZ = new THREE.Vector3(0, 0, 1);
 for (let i = 0; i < CLUMPS; i++) {
-    const t = Math.pow(Math.random(), 0.75);
-    const y = Y0 + 0.35 + t * (H - 1.1);
-    const maxR = R0 * (1 - t) * 1.02 + 0.6;
+    const t = Math.pow(Math.random(), 0.82);
+    const y = Y0 + 0.6 + t * (H - 1.4);
+    const maxR = R0 * (1 - t) * 0.92 + 0.35;
     const ang = Math.random() * Math.PI * 2;
-    const rad = maxR * (0.5 + Math.random() * 0.52);
-    const s = 0.42 + Math.random() * 0.62 * (1 - t * 0.25);
-    dummy.position.set(Math.cos(ang) * rad, y + (Math.random() - 0.5) * 0.6, Math.sin(ang) * rad);
-    dummy.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    dummy.scale.set(s, s * 0.85, s);
+    const rad = maxR * (0.72 + Math.random() * 0.3);
+    const s = 0.8 + Math.random() * 0.55;
+    dummy.position.set(Math.cos(ang) * rad, y + (Math.random() - 0.5) * 0.5, Math.sin(ang) * rad);
+    _qY.setFromAxisAngle(_axisY, ang + (Math.random() - 0.5) * 0.6);
+    _qZ.setFromAxisAngle(_axisZ, -(0.25 + Math.random() * 0.45));
+    dummy.quaternion.copy(_qY).multiply(_qZ);
+    dummy.scale.set(s, s, s);
     dummy.updateMatrix();
     clumpMesh.setMatrixAt(i, dummy.matrix);
     const sr = 26 + Math.random() * 30, sth = Math.random() * Math.PI * 2, sph = Math.acos(2 * Math.random() - 1);
-    clumpData.push({ x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, rx: dummy.rotation.x, ry: dummy.rotation.y, rz: dummy.rotation.z, s,
-        sx: sr * Math.sin(sph) * Math.cos(sth), sy: sr * Math.cos(sph) * 0.85 + 2, sz: sr * Math.sin(sph) * Math.sin(sth) });
+    clumpData.push({
+        x: dummy.position.x, y: dummy.position.y, z: dummy.position.z,
+        qx: dummy.quaternion.x, qy: dummy.quaternion.y, qz: dummy.quaternion.z, qw: dummy.quaternion.w,
+        s,
+        sx: sr * Math.sin(sph) * Math.cos(sth), sy: sr * Math.cos(sph) * 0.85 + 2, sz: sr * Math.sin(sph) * Math.sin(sth),
+    });
 }
-clumpMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CLUMPS * 3), 3);
-const c1 = new THREE.Color(0x1b4a30), c2 = new THREE.Color(0x2f6d43);
-for (let i = 0; i < CLUMPS; i++) clumpMesh.setColorAt(i, c1.clone().lerp(c2, Math.random()));
-clumpMesh.instanceColor.needsUpdate = true;
 tree.add(clumpMesh);
 
+// 底部一圈短枝，遮住裸露的锥面
 const skirtData = [];
-const skirt = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x1f5335, roughness: 0.92, metalness: 0.03, flatShading: true }), 90);
-for (let i = 0; i < 90; i++) {
-    const a = (i / 90) * Math.PI * 2 + Math.random() * 0.15;
-    const rr = R0 * (0.72 + Math.random() * 0.34);
-    const sc = 0.6 + Math.random() * 0.7;
-    dummy.position.set(Math.cos(a) * rr, Y0 + 0.2 + Math.random() * 2.4, Math.sin(a) * rr);
-    dummy.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    dummy.scale.set(sc, sc * 0.8, sc);
+const skirt = new THREE.InstancedMesh(branchGeo, branchMat, 120);
+for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2 + Math.random() * 0.12;
+    const rr = R0 * (0.78 + Math.random() * 0.28);
+    const sc = 0.7 + Math.random() * 0.45;
+    dummy.position.set(Math.cos(a) * rr, Y0 + 0.3 + Math.random() * 2.2, Math.sin(a) * rr);
+    _qY.setFromAxisAngle(_axisY, a);
+    _qZ.setFromAxisAngle(_axisZ, -(0.45 + Math.random() * 0.4));
+    dummy.quaternion.copy(_qY).multiply(_qZ);
+    dummy.scale.set(sc, sc, sc);
     dummy.updateMatrix();
     skirt.setMatrixAt(i, dummy.matrix);
-    skirtData.push({ x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, rx: dummy.rotation.x, ry: dummy.rotation.y, rz: dummy.rotation.z, s: sc });
+    skirtData.push({ x: dummy.position.x, y: dummy.position.y, z: dummy.position.z, qx: dummy.quaternion.x, qy: dummy.quaternion.y, qz: dummy.quaternion.z, qw: dummy.quaternion.w, s: sc });
 }
-skirt.castShadow = true; skirt.receiveShadow = true;
+skirt.castShadow = true;
+skirt.receiveShadow = true;
 tree.add(skirt);
 
 // 缎带
@@ -489,13 +541,14 @@ function createRitual() {
                 ? (Math.floor(i / 10) % 24) / 24 * Math.PI * 2
                 : (i / N) * Math.PI * 2 * 14 + band * 0.7 + (Math.random() - 0.5) * 0.5,
             jitter: (Math.random() - 0.5) * 0.35,
+            rj: (Math.random() - 0.5) * 0.55,
             spin: kind >= 8 ? 0 : (0.8 + Math.random() * 1.6) * (band % 2 ? -1 : 1),
         });
     }
     geo.setAttribute('position', new THREE.BufferAttribute(ritualPos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(ritualCol, 3));
     ritual = new THREE.Points(geo, new THREE.PointsMaterial({
-        size: 0.28, map: dotTex, transparent: true, depthWrite: false,
+        size: 0.5, map: dotTex, transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending, vertexColors: true, sizeAttenuation: true,
     }));
     ritual.frustumCulled = false;
@@ -513,7 +566,7 @@ function updateRitual(t) {
         const grow = 0.22 + 0.78 * u;
         // 5 圈同心圆，半径 4 / 8.2 / 12.4 / 16.6 / 20.8
         const base = d.spoke ? 20.8 : 4 + d.band * 4.2;
-        const r = base * grow + (d.spoke ? 0 : 0.15 * Math.sin(i));
+        const r = base * grow + (d.spoke ? 0 : 0.15 * Math.sin(i)) + (d.rj || 0);
         const ang = d.a0 + u * d.spin;
         ritualPos[i * 3] = Math.cos(ang) * r;
         ritualPos[i * 3 + 1] = Math.sin(u * 9 + i * 0.17) * 0.04;
@@ -523,9 +576,9 @@ function updateRitual(t) {
         // 外沿亮环：每圈各自在 u≈0.6 时闪一下
         const rim = 1 + 0.9 * Math.exp(-Math.pow((u - 0.58) / 0.06, 2));
         const k = fadeIn * fadeOut * rim * (0.6 + 0.4 * Math.sin(t * 4 + i * 0.7));
-        ritualCol[i * 3] = 1.0 * k;
-        ritualCol[i * 3 + 1] = 0.78 * k;
-        ritualCol[i * 3 + 2] = 0.4 * k;
+        ritualCol[i * 3] = 1.35 * k;
+        ritualCol[i * 3 + 1] = 1.02 * k;
+        ritualCol[i * 3 + 2] = 0.5 * k;
     }
     ritual.geometry.attributes.position.needsUpdate = true;
     ritual.geometry.attributes.color.needsUpdate = true;
@@ -810,7 +863,7 @@ function updateIntro(p, time) {
         const order = (c.y - Y0) / H;
         const k = Math.min(1, Math.max(0.001, (p * 1.55 - order * 0.45) / 0.5));
         const sc = c.s * k * (1 - spread * 0.15);
-        _e.set(c.rx, c.ry, c.rz); _q.setFromEuler(_e); _v.set(sc, sc, sc);
+        _q.set(c.qx, c.qy, c.qz, c.qw); _v.set(sc, sc, sc);
         dummy.matrix.compose(new THREE.Vector3(c.x + (c.sx - c.x) * spread, c.y + (c.sy - c.y) * spread, c.z + (c.sz - c.z) * spread), _q, _v);
         clumpMesh.setMatrixAt(i, dummy.matrix);
     }
@@ -819,7 +872,7 @@ function updateIntro(p, time) {
         const c = skirtData[i];
         const k = Math.min(1, Math.max(0.001, (p * 2.2 - 0.1) / 0.5)) * (1 - spread);
         const sc = c.s * k;
-        _e.set(c.rx, c.ry, c.rz); _q.setFromEuler(_e); _v.set(sc, sc * 0.8, sc);
+        _q.set(c.qx, c.qy, c.qz, c.qw); _v.set(sc, sc, sc);
         dummy.matrix.compose(new THREE.Vector3(c.x, c.y, c.z), _q, _v);
         skirt.setMatrixAt(i, dummy.matrix);
     }
