@@ -279,7 +279,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 setTimeout(() => applyTextConfig(EXPORTED_DATA.text.fontKey, EXPORTED_DATA.text.line1, EXPORTED_DATA.text.line2, EXPORTED_DATA.text.size, EXPORTED_DATA.text.color), 100);
             }
 
-            initThree(); setupEnvironment(); setupLights(); createTextures(); createParticles(); createDust(); createSnow(); createPetals(); createAurora(); createFairyLights(); createBaubles(); createGifts(); createPlatform(); createWaveRings(); createConfetti(); createDefaultPhotos(); setupLights(); setupDecor(); setupPostProcessing(); setupEvents(); fitCameraToScene(); animate();
+            initThree(); setupEnvironment(); setupLights(); createTextures(); createParticles(); createDust(); createSnow(); createPetals(); createAurora(); createFairyLights(); createBaubles(); createSpiralBand(); createGifts(); createPlatform(); createWaveRings(); createConfetti(); createReflection(); createDefaultPhotos(); setupLights(); setupDecor(); setupPostProcessing(); setupEvents(); fitCameraToScene(); animate();
             
             const loader = document.getElementById('loader');
             if(loader) { loader.style.opacity = 0; setTimeout(() => loader.remove(), 500); }
@@ -592,12 +592,12 @@ window.addEventListener('keydown', (e) => {
         function applyShapeTheme(shape) {
             const heart = shape === 'HEART';
             if (PARTICLE_MATS) {
-                PARTICLE_MATS.grm.color.set(heart ? 0x6b2540 : CONFIG.colors.deepGreen);
-                PARTICLE_MATS.grm.emissive.set(heart ? 0x26000f : 0x002200);
-                PARTICLE_MATS.rm.emissive.set(heart ? 0x5a1226 : 0x330000);
+                PARTICLE_MATS.grm.color.set(heart ? 0x4a1a2c : CONFIG.colors.deepGreen);
+                PARTICLE_MATS.grm.emissive.set(heart ? 0x1a0009 : 0x002200);
+                PARTICLE_MATS.rm.emissive.set(heart ? 0x330a14 : 0x330000);
             }
-            if (scene) { scene.background.set(heart ? 0x170810 : CONFIG.colors.bg); if (scene.fog) scene.fog.color.set(heart ? 0x170810 : CONFIG.colors.bg); }
-            if (heartLight) heartLight.intensity = heart ? 2.4 : 0;
+            if (scene) { scene.background.set(heart ? 0x0a0609 : CONFIG.colors.bg); if (scene.fog) scene.fog.color.set(heart ? 0x0a0609 : CONFIG.colors.bg); }
+            if (heartLight) heartLight.intensity = heart ? 0.75 : 0;
             document.body.classList.toggle('heart-mode', heart);
         }
 
@@ -648,6 +648,41 @@ window.addEventListener('keydown', (e) => {
         const _fairyColor = new THREE.Color();
         const _confColor = new THREE.Color();
 
+
+
+        // ===== 螺旋向上的流光带 =====
+        let spiralBand = null, spiralTex = null;
+        function createSpiralBand() {
+            const R0 = CONFIG.particles.treeRadius, H = CONFIG.particles.treeHeight, Y0 = -H / 2;
+            const pts = [];
+            const turns = 5.5;
+            for (let i = 0; i <= 400; i++) {
+                const t = i / 400;
+                const ang = t * Math.PI * 2 * turns;
+                const r = R0 * (1 - t) * 1.12 + 1.05;
+                pts.push(new THREE.Vector3(Math.cos(ang) * r, Y0 + 1.6 + t * (H - 2.6), Math.sin(ang) * r));
+            }
+            const curve = new THREE.CatmullRomCurve3(pts);
+            const geo = new THREE.TubeGeometry(curve, 900, 0.13, 8, false);
+            const c = document.createElement('canvas'); c.width = 256; c.height = 8;
+            const x = c.getContext('2d');
+            const g = x.createLinearGradient(0, 0, 256, 0);
+            g.addColorStop(0, 'rgba(255,214,130,0)');
+            g.addColorStop(0.38, 'rgba(255,226,150,0.18)');
+            g.addColorStop(0.5, 'rgba(255,248,215,1)');
+            g.addColorStop(0.62, 'rgba(255,226,150,0.18)');
+            g.addColorStop(1, 'rgba(255,214,130,0)');
+            x.fillStyle = g; x.fillRect(0, 0, 256, 8);
+            spiralTex = new THREE.CanvasTexture(c);
+            spiralTex.wrapS = THREE.RepeatWrapping;
+            spiralTex.repeat.set(3, 1);
+            spiralTex.needsUpdate = true;
+            spiralBand = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+                map: spiralTex, transparent: true, blending: THREE.AdditiveBlending,
+                depthWrite: false, color: 0xffe3ab, opacity: 0.95,
+            }));
+            mainGroup.add(spiralBand);
+        }
 
         // ===== 树上的圣诞球挂饰（参考图：红/金球 + 金属盖）=====
         let baubleGroup = null;
@@ -744,12 +779,46 @@ window.addEventListener('keydown', (e) => {
         }
 
         function createPlatform() {
-            const disc = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 10.2, 0.55, 64), new THREE.MeshStandardMaterial({ color: 0x0a0d13, metalness: 1, roughness: 0.28 }));
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 10.2, 0.55, 64), new THREE.MeshStandardMaterial({ color: 0x0a0d13, metalness: 1, roughness: 0.28, transparent: true, opacity: 0.3 }));
             disc.position.y = -12.6; mainGroup.add(disc); platformMesh = disc;
-            const inner = new THREE.Mesh(new THREE.CircleGeometry(9.0, 64), new THREE.MeshStandardMaterial({ color: 0x120a04, metalness: 0.9, roughness: 0.35 }));
+            const inner = new THREE.Mesh(new THREE.CircleGeometry(9.0, 64), new THREE.MeshStandardMaterial({ color: 0x120a04, metalness: 0.9, roughness: 0.35, transparent: true, opacity: 0.18 }));
             inner.rotation.x = -Math.PI / 2; inner.position.y = -12.29; mainGroup.add(inner);
         }
 
+
+
+        // ===== 镜像：把树上装饰翻转到地台下，叠半透明（替代真反射）=====
+        let reflectionGroup = null;
+        function createReflection() {
+            reflectionGroup = new THREE.Group();
+            reflectionGroup.position.y = -18.125;   // 地台(-12.5) 上的压缩镜像
+            reflectionGroup.scale.y = -0.45;
+            mainGroup.add(reflectionGroup);
+
+            const R0 = CONFIG.particles.treeRadius, H = CONFIG.particles.treeHeight, Y0 = -H / 2;
+            const shadow = new THREE.Mesh(
+                new THREE.ConeGeometry(R0 * 0.98, H, 48, 1, true),
+                new THREE.MeshBasicMaterial({ color: 0x14301f, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })
+            );
+            shadow.position.y = Y0 + H / 2;
+            reflectionGroup.add(shadow);
+
+            [baubleGroup, fairyBulbs, giftGroup, spiralBand].forEach((src) => {
+                if (!src) return;
+                const cl = src.clone(true);
+                cl.traverse((o) => {
+                    if (o.isMesh || o.isInstancedMesh) {
+                        if (Array.isArray(o.material)) return;
+                        o.material = o.material.clone();
+                        o.material.transparent = true;
+                        o.material.opacity = (o.material.opacity == null ? 1 : o.material.opacity) * 0.55; o.material.blending = THREE.AdditiveBlending;
+                        o.material.depthWrite = false;
+                        o.material.toneMapped = false;
+                    }
+                });
+                reflectionGroup.add(cl);
+            });
+        }
 
         // ===== 地台向外扩散的光圈 =====
         const waveRings = [];
@@ -1309,7 +1378,16 @@ window.addEventListener('keydown', (e) => {
             if (auroraMat) auroraMat.uniforms.uTime.value = et;
             if (auroraMesh) auroraMesh.position.copy(camera.position);
 
-            if (baubleGroup) baubleGroup.visible = STATE.shape === 'TREE' && STATE.mode === 'TREE';
+            const treeOnly = STATE.shape === 'TREE' && STATE.mode === 'TREE';
+            if (baubleGroup) baubleGroup.visible = treeOnly;
+            if (spiralBand) {
+                spiralBand.visible = treeOnly;
+                if (spiralTex) spiralTex.offset.x -= dt * 0.32;
+            }
+            if (reflectionGroup) {
+                reflectionGroup.visible = treeOnly;
+                reflectionGroup.children[0].material.opacity = 0.3;
+            }
 
             for (const w of waveRings) {
                 const t01 = ((et * 0.28) + w.phase) % 1;
