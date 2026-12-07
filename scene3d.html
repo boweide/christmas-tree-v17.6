@@ -155,30 +155,7 @@ platform.position.y = -12.9;
 platform.receiveShadow = true;
 scene.add(platform);
 
-const rings = [];
-for (let i = 0; i < 3; i++) {
-    const r = 13.6 + i * 1.9;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.16, 160), new THREE.MeshBasicMaterial({ color: 0xd4af37, transparent: true, opacity: 0.45 - i * 0.12, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = -12.36;
-    scene.add(ring);
-    rings.push(ring);
-}
-
-
-// 向外扩散的光圈（水波一样一圈圈推出去）
-const waveRings = [];
-const waveRingGeo = new THREE.RingGeometry(0.965, 1.0, 128);
-for (let i = 0; i < 5; i++) {
-    const m = new THREE.Mesh(waveRingGeo, new THREE.MeshBasicMaterial({
-        color: 0xffcf7a, transparent: true, opacity: 0,
-        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = -12.33;
-    scene.add(m);
-    waveRings.push({ mesh: m, phase: i / 5 });
-}
+// 地台光环改为粒子法阵（见 createRitual）
 
 // ---------- 树 ----------
 const tree = new THREE.Group();
@@ -491,6 +468,70 @@ function createAurora() {
     scene.add(auroraMesh);
 }
 createAurora();
+
+
+// ---------- 法阵粒子光圈（5 圈 + 辐条，0→1 循环，最开始是空的）----------
+const RITUAL_CYCLE = 5.6;
+let ritual = null, ritualPos = null, ritualCol = null;
+const ritualData = [];
+function createRitual() {
+    const N = 5200;
+    const geo = new THREE.BufferGeometry();
+    ritualPos = new Float32Array(N * 3);
+    ritualCol = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+        const kind = i % 10;                    // 0-7 环上的点，8-9 辐条
+        const band = kind < 8 ? (kind % 5) : 0;
+        ritualData.push({
+            band,
+            spoke: kind >= 8,
+            a0: kind >= 8
+                ? (Math.floor(i / 10) % 24) / 24 * Math.PI * 2
+                : (i / N) * Math.PI * 2 * 14 + band * 0.7 + (Math.random() - 0.5) * 0.5,
+            jitter: (Math.random() - 0.5) * 0.35,
+            spin: kind >= 8 ? 0 : (0.8 + Math.random() * 1.6) * (band % 2 ? -1 : 1),
+        });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(ritualPos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(ritualCol, 3));
+    ritual = new THREE.Points(geo, new THREE.PointsMaterial({
+        size: 0.28, map: dotTex, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, vertexColors: true, sizeAttenuation: true,
+    }));
+    ritual.frustumCulled = false;
+    ritual.position.y = -12.27;
+    scene.add(ritual);
+}
+
+function updateRitual(t) {
+    if (!ritual) return;
+    const N = ritualData.length;
+    const cycle = (t % RITUAL_CYCLE) / RITUAL_CYCLE;
+    for (let i = 0; i < N; i++) {
+        const d = ritualData[i];
+        const u = Math.min(1, Math.max(0, cycle + d.jitter * 0.04));
+        const grow = 0.22 + 0.78 * u;
+        // 5 圈同心圆，半径 4 / 8.2 / 12.4 / 16.6 / 20.8
+        const base = d.spoke ? 20.8 : 4 + d.band * 4.2;
+        const r = base * grow + (d.spoke ? 0 : 0.15 * Math.sin(i));
+        const ang = d.a0 + u * d.spin;
+        ritualPos[i * 3] = Math.cos(ang) * r;
+        ritualPos[i * 3 + 1] = Math.sin(u * 9 + i * 0.17) * 0.04;
+        ritualPos[i * 3 + 2] = Math.sin(ang) * r;
+        const fadeIn = Math.min(1, u / 0.1);
+        const fadeOut = 1 - Math.max(0, (u - 0.62) / 0.38);
+        // 外沿亮环：每圈各自在 u≈0.6 时闪一下
+        const rim = 1 + 0.9 * Math.exp(-Math.pow((u - 0.58) / 0.06, 2));
+        const k = fadeIn * fadeOut * rim * (0.6 + 0.4 * Math.sin(t * 4 + i * 0.7));
+        ritualCol[i * 3] = 1.0 * k;
+        ritualCol[i * 3 + 1] = 0.78 * k;
+        ritualCol[i * 3 + 2] = 0.4 * k;
+    }
+    ritual.geometry.attributes.position.needsUpdate = true;
+    ritual.geometry.attributes.color.needsUpdate = true;
+}
+
+createRitual();
 
 // ---------- 飘雪 ----------
 const snowCount = 700;
@@ -833,13 +874,7 @@ function animate() {
     if (auroraMesh) auroraMesh.position.copy(camera.position);
     star.rotation.y += dt * 0.6;
     ribbon.rotation.y += dt * 0.02;
-    rings.forEach((r, i) => { r.rotation.z += (i % 2 ? -1 : 1) * dt * 0.12; });
-    for (const w of waveRings) {
-        const k = ((t * 0.22) + w.phase) % 1;
-        const sc = 11.5 + k * 15;
-        w.mesh.scale.set(sc, sc, sc);
-        w.mesh.material.opacity = (1 - k) * 0.38 * Math.min(1, k / 0.08);
-    }
+    updateRitual(t);
     bigBall.rotation.y += dt * 0.12;
 
     const sp = snowGeo.attributes.position.array;
